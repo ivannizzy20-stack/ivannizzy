@@ -40,6 +40,7 @@ import {
   handleFirestoreError,
 } from '../lib/firebase';
 import {
+  AdditionalAdminEntry,
   AdminConfig,
   CartItem,
   Order,
@@ -98,6 +99,8 @@ interface StoreContextValue {
   productsLoading: boolean;
   orders: Order[];
   ordersLoading: boolean;
+  registeredUsers: UserProfile[];
+  usersLoading: boolean;
   cart: CartItem[];
   cartCount: number;
   cartSubtotalCents: number;
@@ -117,11 +120,12 @@ interface StoreContextValue {
   refreshAuthUser: () => Promise<void>;
   logout: () => Promise<void>;
   saveUserProfile: (data: Partial<UserProfile>) => Promise<void>;
-  saveSecondAdmin: (
+  addAdditionalAdmin: (
     email: string,
     name: string,
     initialPassword?: string
   ) => Promise<void>;
+  removeAdditionalAdmin: (email: string) => Promise<void>;
   addToCart: (product: Product, quantity?: number) => void;
   updateCartQuantity: (productId: string, quantity: number) => void;
   removeFromCart: (productId: string) => void;
@@ -169,6 +173,37 @@ function toMillis(ts: unknown): number {
   return 0;
 }
 
+function normalizeAdditionalAdminsList(
+  data?: Partial<AdminConfig> | null
+): AdditionalAdminEntry[] {
+  const byEmail = new Map<string, string>();
+  if (data) {
+    const rawSecond = (data.secondAdminEmail || '').trim().toLowerCase();
+    if (rawSecond && rawSecond !== BOOTSTRAPPED_ADMIN_EMAIL) {
+      byEmail.set(rawSecond, (data.secondAdminName || '').trim());
+    }
+    if (Array.isArray(data.additionalAdmins)) {
+      for (const entry of data.additionalAdmins) {
+        const email = (entry?.email || '').trim().toLowerCase();
+        if (email && email !== BOOTSTRAPPED_ADMIN_EMAIL) {
+          byEmail.set(email, (entry?.name || byEmail.get(email) || '').trim());
+        }
+      }
+    }
+    if (Array.isArray(data.additionalAdminEmails)) {
+      for (const rawEmail of data.additionalAdminEmails) {
+        const email = (rawEmail || '').trim().toLowerCase();
+        if (email && email !== BOOTSTRAPPED_ADMIN_EMAIL && !byEmail.has(email)) {
+          byEmail.set(email, '');
+        }
+      }
+    }
+  }
+  return Array.from(byEmail.entries())
+    .slice(0, 10)
+    .map(([email, name]) => ({ email, name }));
+}
+
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
@@ -185,6 +220,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
+
+  const [registeredUsers, setRegisteredUsers] = useState<UserProfile[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
 
   const [promoVideo, setPromoVideo] = useState<PromoVideo | null>(null);
   const [promoVideoPlayableUrl, setPromoVideoPlayableUrl] = useState('');
@@ -246,18 +284,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       const cfgSnap = await getDoc(doc(db, 'admin_config', 'settings'));
       if (cfgSnap.exists()) {
         const data = cfgSnap.data() as AdminConfig;
+        const additionalAdmins = normalizeAdditionalAdminsList(data);
+        const additionalAdminEmails = additionalAdmins.map((a) => a.email);
         loadedConfig = {
           primaryAdminEmail: data.primaryAdminEmail || BOOTSTRAPPED_ADMIN_EMAIL,
           secondAdminEmail: (data.secondAdminEmail || '').trim().toLowerCase(),
           secondAdminName: data.secondAdminName || '',
+          additionalAdminEmails,
+          additionalAdmins,
           updatedBy: data.updatedBy,
           updatedAt: data.updatedAt,
         };
-        if (
-          !primaryFlag &&
-          loadedConfig.secondAdminEmail !== '' &&
-          emailLower === loadedConfig.secondAdminEmail
-        ) {
+        if (!primaryFlag && additionalAdminEmails.includes(emailLower)) {
           secondFlag = true;
         }
       }
@@ -480,6 +518,33 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => unsubscribe();
   }, [authReady, currentUser, isAdmin]);
 
+  // Registered customer accounts listener (admin only)
+  useEffect(() => {
+    if (!authReady || !currentUser || !isAdmin) {
+      setRegisteredUsers([]);
+      setUsersLoading(false);
+      return;
+    }
+
+    setUsersLoading(true);
+    const usersRef = collection(db, 'users');
+    const unsubscribe = onSnapshot(
+      usersRef,
+      (snapshot) => {
+        const list: UserProfile[] = snapshot.docs.map((d) => d.data() as UserProfile);
+        list.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+        setRegisteredUsers(list);
+        setUsersLoading(false);
+      },
+      (error) => {
+        setUsersLoading(false);
+        handleFirestoreError(error, OperationType.LIST, 'users');
+      }
+    );
+
+    return () => unsubscribe();
+  }, [authReady, currentUser, isAdmin]);
+
   const products = firestoreProducts;
 
   // Keep cart product snapshots synced with latest stock/price
@@ -659,11 +724,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
     [currentUser, userProfile, pushToast]
   );
 
-  const saveSecondAdmin = useCallback(
+  const addAdditionalAdmin = useCallback(
     async (email: string, name: string, initialPassword?: string) => {
-      if (!currentUser || !isPrimaryAdmin) {
+      if (!currentUser || !isAdmin) {
         throw new Error(
-          'Apenas o Admin Principal pode definir ou alterar o Segundo Admin.'
+          'Apenas administradores autorizados podem adicionar outro administrador.'
         );
       }
 
@@ -671,29 +736,41 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       const cleanName = sanitizeString(name, USER_LIMITS.nameMax);
       const cleanPassword = (initialPassword || '').trim();
 
-      if (cleanEmail !== '') {
-        if (cleanEmail === BOOTSTRAPPED_ADMIN_EMAIL) {
-          throw new Error(
-            'O e-mail do Admin Principal não pode ser usado como Segundo Admin.'
-          );
-        }
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-          throw new Error('Informe um e-mail válido para o Segundo Admin.');
-        }
-        if (cleanPassword.length > 0 && cleanPassword.length < 6) {
-          throw new Error(
-            'A senha inicial do Segundo Admin deve ter pelo menos 6 caracteres.'
-          );
-        }
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        throw new Error('Informe um e-mail válido para o novo administrador.');
+      }
+      if (cleanEmail === BOOTSTRAPPED_ADMIN_EMAIL) {
+        throw new Error(
+          'Este e-mail já é o Admin Principal permanente da loja.'
+        );
+      }
+      if (cleanPassword.length > 0 && cleanPassword.length < 6) {
+        throw new Error(
+          'A senha inicial do administrador deve ter pelo menos 6 caracteres.'
+        );
+      }
+
+      const cfgRef = doc(db, 'admin_config', 'settings');
+      const existingSnap = await getDoc(cfgRef);
+      const existingData = existingSnap.exists()
+        ? (existingSnap.data() as AdminConfig)
+        : null;
+      const currentList = normalizeAdditionalAdminsList(existingData);
+
+      if (currentList.some((a) => a.email === cleanEmail)) {
+        throw new Error('Este e-mail já está autorizado como administrador.');
+      }
+      if (currentList.length >= 10) {
+        throw new Error('Limite máximo de 10 administradores adicionais atingido.');
       }
 
       let createdStatus: 'none' | 'created' | 'exists' | 'disabled' = 'none';
-      if (cleanEmail !== '' && cleanPassword.length >= 6) {
+      if (cleanPassword.length >= 6) {
         try {
           await createAccountInSecondaryApp(
             cleanEmail,
             cleanPassword,
-            cleanName || 'Segundo Admin'
+            cleanName || 'Administrador'
           );
           createdStatus = 'created';
         } catch (authErr) {
@@ -710,42 +787,56 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         }
       }
 
-      const cfgRef = doc(db, 'admin_config', 'settings');
+      const nextAdmins: AdditionalAdminEntry[] = [
+        ...currentList,
+        { email: cleanEmail, name: cleanName },
+      ];
+      const nextEmails = nextAdmins.map((a) => a.email);
+      const preservedSecond = (existingData?.secondAdminEmail || '').trim().toLowerCase();
+      const nextSecondEmail = preservedSecond || nextAdmins[0]?.email || '';
+      const nextSecondName = preservedSecond
+        ? existingData?.secondAdminName || ''
+        : nextAdmins[0]?.name || '';
+
       try {
-        const existingSnap = await getDoc(cfgRef);
         if (existingSnap.exists()) {
           await updateDoc(cfgRef, {
-            secondAdminEmail: cleanEmail,
-            secondAdminName: cleanEmail ? cleanName : '',
+            secondAdminEmail: nextSecondEmail,
+            secondAdminName: nextSecondName,
+            additionalAdminEmails: nextEmails,
+            additionalAdmins: nextAdmins,
             updatedBy: currentUser.uid,
             updatedAt: serverTimestamp(),
           });
         } else {
           await setDoc(cfgRef, {
             primaryAdminEmail: BOOTSTRAPPED_ADMIN_EMAIL,
-            secondAdminEmail: cleanEmail,
-            secondAdminName: cleanEmail ? cleanName : '',
+            secondAdminEmail: nextSecondEmail,
+            secondAdminName: nextSecondName,
+            additionalAdminEmails: nextEmails,
+            additionalAdmins: nextAdmins,
             updatedBy: currentUser.uid,
             updatedAt: serverTimestamp(),
           });
         }
+
         setAdminConfig({
           primaryAdminEmail: BOOTSTRAPPED_ADMIN_EMAIL,
-          secondAdminEmail: cleanEmail,
-          secondAdminName: cleanEmail ? cleanName : '',
+          secondAdminEmail: nextSecondEmail,
+          secondAdminName: nextSecondName,
+          additionalAdminEmails: nextEmails,
+          additionalAdmins: nextAdmins,
           updatedBy: currentUser.uid,
         });
 
-        if (!cleanEmail) {
-          pushToast('Acesso do Segundo Admin removido.', 'info');
-        } else if (createdStatus === 'created') {
+        if (createdStatus === 'created') {
           pushToast(
-            `Conta do Segundo Admin (${cleanEmail}) criada e autorizada! E-mail de confirmação enviado.`,
+            `Conta admin (${cleanEmail}) criada e autorizada! E-mail de confirmação enviado.`,
             'success'
           );
         } else if (createdStatus === 'exists') {
           pushToast(
-            `E-mail ${cleanEmail} já possuía conta e foi autorizado como Segundo Admin.`,
+            `E-mail ${cleanEmail} já possuía conta e agora é administrador.`,
             'success'
           );
         } else if (createdStatus === 'disabled') {
@@ -755,10 +846,60 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
           );
         } else {
           pushToast(
-            `Segundo Admin (${cleanEmail}) configurado com sucesso.`,
+            `Administrador (${cleanEmail}) adicionado com sucesso.`,
             'success'
           );
         }
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, 'admin_config/settings');
+      }
+    },
+    [currentUser, isAdmin, pushToast]
+  );
+
+  const removeAdditionalAdmin = useCallback(
+    async (email: string) => {
+      if (!currentUser || !isPrimaryAdmin) {
+        throw new Error(
+          'Apenas o Admin Principal pode remover administradores.'
+        );
+      }
+
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail || cleanEmail === BOOTSTRAPPED_ADMIN_EMAIL) {
+        throw new Error('O Admin Principal não pode ser removido.');
+      }
+
+      const cfgRef = doc(db, 'admin_config', 'settings');
+      try {
+        const existingSnap = await getDoc(cfgRef);
+        if (!existingSnap.exists()) return;
+        const existingData = existingSnap.data() as AdminConfig;
+        const currentList = normalizeAdditionalAdminsList(existingData);
+        const nextAdmins = currentList.filter((a) => a.email !== cleanEmail);
+        const nextEmails = nextAdmins.map((a) => a.email);
+        const nextSecondEmail = nextAdmins[0]?.email || '';
+        const nextSecondName = nextAdmins[0]?.name || '';
+
+        await updateDoc(cfgRef, {
+          secondAdminEmail: nextSecondEmail,
+          secondAdminName: nextSecondName,
+          additionalAdminEmails: nextEmails,
+          additionalAdmins: nextAdmins,
+          updatedBy: currentUser.uid,
+          updatedAt: serverTimestamp(),
+        });
+
+        setAdminConfig({
+          primaryAdminEmail: BOOTSTRAPPED_ADMIN_EMAIL,
+          secondAdminEmail: nextSecondEmail,
+          secondAdminName: nextSecondName,
+          additionalAdminEmails: nextEmails,
+          additionalAdmins: nextAdmins,
+          updatedBy: currentUser.uid,
+        });
+
+        pushToast(`Acesso administrativo de ${cleanEmail} removido.`, 'info');
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, 'admin_config/settings');
       }
@@ -1417,6 +1558,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
     productsLoading,
     orders,
     ordersLoading,
+    registeredUsers,
+    usersLoading,
     cart,
     cartCount,
     cartSubtotalCents,
@@ -1430,7 +1573,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
     refreshAuthUser,
     logout,
     saveUserProfile,
-    saveSecondAdmin,
+    addAdditionalAdmin,
+    removeAdditionalAdmin,
     addToCart,
     updateCartQuantity,
     removeFromCart,

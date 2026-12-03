@@ -33,14 +33,22 @@ service cloud.firestore {
     }
 
     function isPrimaryAdmin() {
-      return isVerified() && request.auth.token.email == 'ivannizzy20@gmail.com';
+      return isVerified() && request.auth.token.email.lower() == 'ivannizzy20@gmail.com';
     }
 
     function isSecondAdmin() {
       return isVerified()
         && exists(/databases/$(database)/documents/admin_config/settings)
-        && get(/databases/$(database)/documents/admin_config/settings).data.secondAdminEmail != ''
-        && request.auth.token.email == get(/databases/$(database)/documents/admin_config/settings).data.secondAdminEmail;
+        && (
+          (
+            get(/databases/$(database)/documents/admin_config/settings).data.secondAdminEmail != ''
+            && request.auth.token.email.lower() == get(/databases/$(database)/documents/admin_config/settings).data.secondAdminEmail
+          ) || (
+            'additionalAdminEmails' in get(/databases/$(database)/documents/admin_config/settings).data
+            && get(/databases/$(database)/documents/admin_config/settings).data.additionalAdminEmails is list
+            && request.auth.token.email.lower() in get(/databases/$(database)/documents/admin_config/settings).data.additionalAdminEmails
+          )
+        );
     }
 
     function isAdmin() {
@@ -71,6 +79,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'primaryAdminEmail', 'secondAdminEmail', 'secondAdminName',
+          'additionalAdminEmails', 'additionalAdmins',
           'updatedBy', 'updatedAt'
         ])
         && data.primaryAdminEmail == 'ivannizzy20@gmail.com'
@@ -83,6 +92,39 @@ service cloud.firestore {
           )
         )
         && isOptionalString(data.secondAdminName, 100)
+        && (
+          !('additionalAdminEmails' in data) ||
+          (
+            data.additionalAdminEmails is list &&
+            data.additionalAdminEmails.size() <= 10 &&
+            !('ivannizzy20@gmail.com' in data.additionalAdminEmails) &&
+            (
+              data.additionalAdminEmails.size() == 0 ||
+              (
+                isNonEmptyString(data.additionalAdminEmails[0], 3, 150) &&
+                data.additionalAdminEmails[0].matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+              )
+            )
+          )
+        )
+        && (
+          !('additionalAdmins' in data) ||
+          (
+            data.additionalAdmins is list &&
+            data.additionalAdmins.size() <= 10 &&
+            (
+              data.additionalAdmins.size() == 0 ||
+              (
+                data.additionalAdmins[0] is map &&
+                data.additionalAdmins[0].keys().hasAll(['email', 'name']) &&
+                data.additionalAdmins[0].keys().hasOnly(['email', 'name']) &&
+                isNonEmptyString(data.additionalAdmins[0].email, 3, 150) &&
+                data.additionalAdmins[0].email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+                isOptionalString(data.additionalAdmins[0].name, 100)
+              )
+            )
+          )
+        )
         && isValidId(data.updatedBy)
         && data.updatedAt is timestamp;
     }
@@ -266,14 +308,25 @@ service cloud.firestore {
       allow get: if true;
     }
 
-    // Strict two-admin access configuration (Primary Admin + single Second Admin)
+    // Admin access configuration (Primary Admin + authorized additional admins)
     match /admin_config/{configId} {
       allow get: if isValidId(configId)
         && configId == 'settings'
         && isVerified()
         && (
-          request.auth.token.email == 'ivannizzy20@gmail.com' ||
-          (resource != null && resource.data.secondAdminEmail == request.auth.token.email)
+          request.auth.token.email.lower() == 'ivannizzy20@gmail.com' ||
+          (
+            resource != null && (
+              (
+                resource.data.secondAdminEmail != '' &&
+                resource.data.secondAdminEmail == request.auth.token.email.lower()
+              ) || (
+                'additionalAdminEmails' in resource.data &&
+                resource.data.additionalAdminEmails is list &&
+                request.auth.token.email.lower() in resource.data.additionalAdminEmails
+              )
+            )
+          )
         );
       allow list: if false;
       allow create: if isPrimaryAdmin()
@@ -282,7 +335,7 @@ service cloud.firestore {
         && isValidAdminConfig(incoming())
         && incoming().updatedBy == request.auth.uid
         && incoming().updatedAt == request.time;
-      allow update: if isPrimaryAdmin()
+      allow update: if isAdmin()
         && isValidId(configId)
         && configId == 'settings'
         && isValidAdminConfig(incoming())
@@ -290,8 +343,23 @@ service cloud.firestore {
         && incoming().updatedBy == request.auth.uid
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'secondAdminEmail', 'secondAdminName', 'updatedBy', 'updatedAt'
-        ]);
+          'secondAdminEmail', 'secondAdminName',
+          'additionalAdminEmails', 'additionalAdmins',
+          'updatedBy', 'updatedAt'
+        ])
+        && (
+          isPrimaryAdmin() ||
+          (
+            (existing().secondAdminEmail == '' || incoming().secondAdminEmail == existing().secondAdminEmail) &&
+            (
+              !('additionalAdminEmails' in existing()) ||
+              (
+                'additionalAdminEmails' in incoming() &&
+                incoming().additionalAdminEmails.hasAll(existing().additionalAdminEmails)
+              )
+            )
+          )
+        );
       allow delete: if false;
     }
 

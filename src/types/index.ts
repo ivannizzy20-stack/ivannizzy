@@ -102,10 +102,17 @@ export interface CartItem {
   quantity: number;
 }
 
+export interface AdditionalAdminEntry {
+  email: string;
+  name: string;
+}
+
 export interface AdminConfig {
   primaryAdminEmail: string;
   secondAdminEmail: string;
   secondAdminName: string;
+  additionalAdminEmails?: string[];
+  additionalAdmins?: AdditionalAdminEntry[];
   updatedBy?: string;
   updatedAt?: unknown;
 }

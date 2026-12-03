@@ -1,14 +1,19 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
+  ArrowUpRight,
   Check,
   ClipboardList,
   Edit3,
   Film,
   ImagePlus,
+  LayoutDashboard,
+  Package,
   PackagePlus,
   Shield,
   Trash2,
+  TrendingUp,
   Upload,
   Users,
   Video,
@@ -29,7 +34,13 @@ import {
 } from '../lib/validation';
 import { ResilientImage } from './ResilientImage';
 
-export type AdminPanelTab = 'create' | 'catalog' | 'orders' | 'video' | 'admins';
+export type AdminPanelTab =
+  | 'dashboard'
+  | 'create'
+  | 'catalog'
+  | 'orders'
+  | 'video'
+  | 'admins';
 
 interface AdminPanelModalProps {
   open: boolean;
@@ -40,7 +51,7 @@ interface AdminPanelModalProps {
 export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   open,
   onClose,
-  initialTab = 'create',
+  initialTab = 'dashboard',
 }) => {
   const {
     isAdmin,
@@ -48,6 +59,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     adminConfig,
     products,
     orders,
+    registeredUsers,
+    usersLoading,
     createProduct,
     updateProduct,
     quickUpdatePriceAndStock,
@@ -58,7 +71,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     savePromoVideo,
     deletePromoVideo,
     updateOrderStatus,
-    saveSecondAdmin,
+    addAdditionalAdmin,
+    removeAdditionalAdmin,
     pushToast,
   } = useStore();
 
@@ -66,10 +80,11 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const [secondAdminEmailInput, setSecondAdminEmailInput] = useState('');
-  const [secondAdminNameInput, setSecondAdminNameInput] = useState('');
-  const [secondAdminPasswordInput, setSecondAdminPasswordInput] = useState('');
+  const [newAdminEmailInput, setNewAdminEmailInput] = useState('');
+  const [newAdminNameInput, setNewAdminNameInput] = useState('');
+  const [newAdminPasswordInput, setNewAdminPasswordInput] = useState('');
   const [savingAdmins, setSavingAdmins] = useState(false);
+  const [removingAdminEmail, setRemovingAdminEmail] = useState<string | null>(null);
   const [adminErrorMsg, setAdminErrorMsg] = useState('');
 
   // Promo video state
@@ -90,11 +105,6 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
       setTab(initialTab);
     }
   }, [open, initialTab]);
-
-  useEffect(() => {
-    setSecondAdminEmailInput(adminConfig?.secondAdminEmail || '');
-    setSecondAdminNameInput(adminConfig?.secondAdminName || '');
-  }, [adminConfig]);
 
   useEffect(() => {
     if (promoVideo) {
@@ -135,6 +145,78 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const dashboardStats = useMemo(() => {
+    const activeOrders = orders.filter((o) => o.status !== 'cancelled');
+    const totalRevenueCents = activeOrders.reduce((sum, o) => sum + o.totalCents, 0);
+    const confirmedOrdersCount = orders.filter((o) =>
+      ['paid', 'preparing', 'shipped', 'delivered'].includes(o.status)
+    ).length;
+    const pendingOrdersCount = orders.filter((o) => o.status === 'pending').length;
+
+    const scanners = products.filter((p) => p.category === 'scanner');
+    const parts = products.filter((p) => p.category === 'part');
+    const totalStockUnits = products.reduce((sum, p) => sum + p.stock, 0);
+    const inventoryValueCents = products.reduce(
+      (sum, p) => sum + p.priceCents * p.stock,
+      0
+    );
+    const scannersStockValueCents = scanners.reduce(
+      (sum, p) => sum + p.priceCents * p.stock,
+      0
+    );
+    const partsStockValueCents = parts.reduce(
+      (sum, p) => sum + p.priceCents * p.stock,
+      0
+    );
+    const lowStockProducts = [...products]
+      .filter((p) => p.stock <= 3)
+      .sort((a, b) => a.stock - b.stock);
+
+    const statusSummary = (Object.keys(ORDER_STATUS_LABELS) as OrderStatus[]).map(
+      (statusKey) => {
+        const matched = orders.filter((o) => o.status === statusKey);
+        return {
+          status: statusKey,
+          label: ORDER_STATUS_LABELS[statusKey],
+          count: matched.length,
+          totalCents: matched.reduce((sum, o) => sum + o.totalCents, 0),
+        };
+      }
+    );
+
+    return {
+      totalRevenueCents,
+      activeOrdersCount: activeOrders.length,
+      confirmedOrdersCount,
+      pendingOrdersCount,
+      scannersCount: scanners.length,
+      partsCount: parts.length,
+      totalStockUnits,
+      inventoryValueCents,
+      scannersStockValueCents,
+      partsStockValueCents,
+      lowStockProducts,
+      statusSummary,
+    };
+  }, [orders, products]);
+
+  const additionalAdminsList = useMemo(() => {
+    if (adminConfig?.additionalAdmins && adminConfig.additionalAdmins.length > 0) {
+      return adminConfig.additionalAdmins;
+    }
+    if (adminConfig?.secondAdminEmail) {
+      return [
+        {
+          email: adminConfig.secondAdminEmail,
+          name: adminConfig.secondAdminName || '',
+        },
+      ];
+    }
+    return [];
+  }, [adminConfig]);
+
+  const totalAdminsCount = 1 + additionalAdminsList.length;
 
   if (!open || !isAdmin) return null;
 
@@ -342,48 +424,47 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     setQuickEditId(null);
   };
 
-  const handleSaveSecondAdmin = async (e: React.FormEvent) => {
+  const handleAddAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAdminErrorMsg('');
-    if (!secondAdminEmailInput.trim()) {
-      setAdminErrorMsg('Informe o e-mail do Segundo Admin ou clique em Remover.');
+    if (!newAdminEmailInput.trim()) {
+      setAdminErrorMsg('Informe o e-mail do novo administrador.');
       return;
     }
-    if (secondAdminPasswordInput.trim() && secondAdminPasswordInput.trim().length < 6) {
+    if (newAdminPasswordInput.trim() && newAdminPasswordInput.trim().length < 6) {
       setAdminErrorMsg('A senha inicial deve ter pelo menos 6 caracteres.');
       return;
     }
     setSavingAdmins(true);
     try {
-      await saveSecondAdmin(
-        secondAdminEmailInput,
-        secondAdminNameInput,
-        secondAdminPasswordInput
+      await addAdditionalAdmin(
+        newAdminEmailInput,
+        newAdminNameInput,
+        newAdminPasswordInput
       );
-      setSecondAdminPasswordInput('');
+      setNewAdminEmailInput('');
+      setNewAdminNameInput('');
+      setNewAdminPasswordInput('');
     } catch (err) {
       setAdminErrorMsg(
-        err instanceof Error ? err.message : 'Erro ao atualizar Segundo Admin.'
+        err instanceof Error ? err.message : 'Erro ao adicionar administrador.'
       );
     } finally {
       setSavingAdmins(false);
     }
   };
 
-  const handleRemoveSecondAdmin = async () => {
+  const handleRemoveAdditionalAdmin = async (email: string) => {
     setAdminErrorMsg('');
-    setSavingAdmins(true);
+    setRemovingAdminEmail(email);
     try {
-      await saveSecondAdmin('', '');
-      setSecondAdminEmailInput('');
-      setSecondAdminNameInput('');
-      setSecondAdminPasswordInput('');
+      await removeAdditionalAdmin(email);
     } catch (err) {
       setAdminErrorMsg(
-        err instanceof Error ? err.message : 'Erro ao remover Segundo Admin.'
+        err instanceof Error ? err.message : 'Erro ao remover administrador.'
       );
     } finally {
-      setSavingAdmins(false);
+      setRemovingAdminEmail(null);
     }
   };
 
@@ -506,7 +587,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 Painel Administrativo · Oficina auto Scanner (MZN)
               </h2>
               <p className="text-[11px] text-zinc-400 truncate">
-                Acesso ativo: {isPrimaryAdmin ? 'Admin Principal' : 'Segundo Admin'} (máx. 2 administradores)
+                Acesso ativo: {isPrimaryAdmin ? 'Admin Principal' : 'Administrador'} ({totalAdminsCount}{' '}
+                {totalAdminsCount === 1 ? 'conta ativa' : 'contas ativas'})
               </p>
             </div>
           </div>
@@ -521,6 +603,19 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
         </div>
 
         <div className="px-4 sm:px-6 pt-3 border-b border-zinc-200 flex items-center gap-5 sm:gap-6 overflow-x-auto whitespace-nowrap bg-zinc-50 shrink-0">
+          <button
+            type="button"
+            onClick={() => setTab('dashboard')}
+            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 shrink-0 ${
+              tab === 'dashboard'
+                ? 'border-zinc-950 text-zinc-950'
+                : 'border-transparent text-zinc-500 hover:text-zinc-950'
+            }`}
+          >
+            <LayoutDashboard className="w-4 h-4" />
+            <span>Dashboard</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setTab('create')}
@@ -585,11 +680,412 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
             }`}
           >
             <Users className="w-4 h-4" />
-            <span>Admin e Segundo Admin (2)</span>
+            <span>Administradores ({totalAdminsCount})</span>
           </button>
         </div>
 
         <div className="p-4 sm:p-6 flex-1 overflow-y-auto">
+          {tab === 'dashboard' && (
+            <div className="space-y-6">
+              {/* Top 4 KPI Metric Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div className="border border-zinc-950 bg-zinc-950 text-white p-4 sm:p-5 flex flex-col justify-between">
+                  <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+                    <span className="uppercase tracking-wider font-semibold">
+                      Receita em Pedidos
+                    </span>
+                    <TrendingUp className="w-4 h-4 text-white shrink-0" />
+                  </div>
+                  <p className="font-mono text-2xl font-bold tabular-nums mt-3">
+                    {formatMZN(dashboardStats.totalRevenueCents)}
+                  </p>
+                  <p className="text-[11px] text-zinc-400 mt-1.5 tabular-nums">
+                    {dashboardStats.activeOrdersCount} pedidos ativos ·{' '}
+                    {dashboardStats.confirmedOrdersCount} aprovados/concluídos
+                  </p>
+                </div>
+
+                <div className="border border-zinc-200 bg-white p-4 sm:p-5 flex flex-col justify-between">
+                  <div className="flex items-center justify-between gap-2 text-xs text-zinc-500">
+                    <span className="uppercase tracking-wider font-semibold">
+                      Pedidos Recebidos
+                    </span>
+                    <ClipboardList className="w-4 h-4 text-zinc-950 shrink-0" />
+                  </div>
+                  <p className="font-mono text-2xl font-bold text-zinc-950 tabular-nums mt-3">
+                    {orders.length}
+                  </p>
+                  <p className="text-[11px] text-zinc-600 mt-1.5 tabular-nums">
+                    {dashboardStats.pendingOrdersCount > 0
+                      ? `${dashboardStats.pendingOrdersCount} aguardando confirmação`
+                      : 'Nenhum pedido pendente'}
+                  </p>
+                </div>
+
+                <div className="border border-zinc-200 bg-white p-4 sm:p-5 flex flex-col justify-between">
+                  <div className="flex items-center justify-between gap-2 text-xs text-zinc-500">
+                    <span className="uppercase tracking-wider font-semibold">
+                      Catálogo & Estoque
+                    </span>
+                    <Package className="w-4 h-4 text-zinc-950 shrink-0" />
+                  </div>
+                  <p className="font-mono text-2xl font-bold text-zinc-950 tabular-nums mt-3">
+                    {products.length}{' '}
+                    <span className="text-sm font-normal text-zinc-500">itens</span>
+                  </p>
+                  <p className="text-[11px] text-zinc-600 mt-1.5 tabular-nums">
+                    {dashboardStats.scannersCount} scanners · {dashboardStats.partsCount}{' '}
+                    peças · {dashboardStats.totalStockUnits} un.
+                  </p>
+                </div>
+
+                <div className="border border-zinc-200 bg-white p-4 sm:p-5 flex flex-col justify-between">
+                  <div className="flex items-center justify-between gap-2 text-xs text-zinc-500">
+                    <span className="uppercase tracking-wider font-semibold">
+                      Contas & Publicidade
+                    </span>
+                    <Users className="w-4 h-4 text-zinc-950 shrink-0" />
+                  </div>
+                  <p className="font-mono text-2xl font-bold text-zinc-950 tabular-nums mt-3">
+                    {usersLoading ? '...' : registeredUsers.length}{' '}
+                    <span className="text-sm font-normal text-zinc-500">contas</span>
+                  </p>
+                  <p className="text-[11px] text-zinc-600 mt-1.5 truncate">
+                    Vídeo:{' '}
+                    <strong className="text-zinc-950">
+                      {promoVideo ? 'Publicado na loja' : 'Não publicado'}
+                    </strong>
+                  </p>
+                </div>
+              </div>
+
+              {/* Middle Row: Catalog & Orders Analytics + Quick Actions & Stock Alerts */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-7 space-y-6">
+                  {/* Category & Inventory Valuation */}
+                  <div className="border border-zinc-200 bg-white p-4 sm:p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-950">
+                        Distribuição do Catálogo & Valor em Estoque
+                      </h3>
+                      <span className="font-mono text-xs font-bold text-zinc-950 tabular-nums">
+                        {formatMZN(dashboardStats.inventoryValueCents)}
+                      </span>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div>
+                        <div className="flex items-center justify-between text-xs mb-1">
+                          <span className="font-medium text-zinc-800">
+                            Scanners Automotivos ({dashboardStats.scannersCount})
+                          </span>
+                          <span className="font-mono text-zinc-700 tabular-nums">
+                            {formatMZN(dashboardStats.scannersStockValueCents)}
+                          </span>
+                        </div>
+                        <div className="w-full h-2 bg-zinc-100 overflow-hidden">
+                          <div
+                            className="h-full bg-zinc-950 transition-all"
+                            style={{
+                              width: `${
+                                products.length > 0
+                                  ? Math.round(
+                                      (dashboardStats.scannersCount / products.length) *
+                                        100
+                                    )
+                                  : 0
+                              }%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between text-xs mb-1">
+                          <span className="font-medium text-zinc-800">
+                            Peças Automotivas ({dashboardStats.partsCount})
+                          </span>
+                          <span className="font-mono text-zinc-700 tabular-nums">
+                            {formatMZN(dashboardStats.partsStockValueCents)}
+                          </span>
+                        </div>
+                        <div className="w-full h-2 bg-zinc-100 overflow-hidden">
+                          <div
+                            className="h-full bg-zinc-500 transition-all"
+                            style={{
+                              width: `${
+                                products.length > 0
+                                  ? Math.round(
+                                      (dashboardStats.partsCount / products.length) * 100
+                                    )
+                                  : 0
+                              }%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Order Status Distribution */}
+                  <div className="border border-zinc-200 bg-white p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center justify-between gap-2 border-b border-zinc-100 pb-3">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-950">
+                        Pedidos por Status
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setTab('orders')}
+                        className="text-xs font-semibold text-zinc-950 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <span>Gerir Pedidos</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {orders.length === 0 ? (
+                      <p className="text-xs text-zinc-500 py-4">
+                        Os indicadores por status aparecerão assim que houver pedidos registrados.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {dashboardStats.statusSummary.map((row) => {
+                          const pct =
+                            orders.length > 0
+                              ? Math.round((row.count / orders.length) * 100)
+                              : 0;
+                          return (
+                            <div key={row.status} className="space-y-1">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="text-zinc-700">
+                                  {row.label}{' '}
+                                  <strong className="font-mono text-zinc-950">
+                                    ({row.count})
+                                  </strong>
+                                </span>
+                                <span className="font-mono text-zinc-700 tabular-nums">
+                                  {formatMZN(row.totalCents)}
+                                </span>
+                              </div>
+                              <div className="w-full h-1.5 bg-zinc-100 overflow-hidden">
+                                <div
+                                  className={`h-full ${
+                                    row.status === 'cancelled'
+                                      ? 'bg-zinc-400'
+                                      : 'bg-zinc-950'
+                                  }`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Quick Actions & Low Stock Alerts */}
+                <div className="lg:col-span-5 space-y-6">
+                  <div className="border border-zinc-200 bg-zinc-50 p-4 sm:p-5 space-y-3">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-950">
+                      Ações Rápidas
+                    </h3>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          resetForm();
+                          setTab('create');
+                        }}
+                        className="p-3 bg-zinc-950 text-white text-left hover:bg-zinc-800 transition-colors cursor-pointer"
+                      >
+                        <PackagePlus className="w-4 h-4 mb-1.5" />
+                        <span className="block text-xs font-semibold">Novo Produto</span>
+                        <span className="block text-[10px] text-zinc-300">
+                          Scanner ou Peça
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab('catalog')}
+                        className="p-3 bg-white border border-zinc-300 text-zinc-950 text-left hover:border-zinc-950 transition-colors cursor-pointer"
+                      >
+                        <Edit3 className="w-4 h-4 mb-1.5" />
+                        <span className="block text-xs font-semibold">Editar Preços</span>
+                        <span className="block text-[10px] text-zinc-500">
+                          {products.length} cadastrados
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab('video')}
+                        className="p-3 bg-white border border-zinc-300 text-zinc-950 text-left hover:border-zinc-950 transition-colors cursor-pointer"
+                      >
+                        <Film className="w-4 h-4 mb-1.5" />
+                        <span className="block text-xs font-semibold">
+                          Mini Vídeo
+                        </span>
+                        <span className="block text-[10px] text-zinc-500">
+                          {promoVideo ? 'Publicado' : 'Publicar até 250 MB'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab('admins')}
+                        className="p-3 bg-white border border-zinc-300 text-zinc-950 text-left hover:border-zinc-950 transition-colors cursor-pointer"
+                      >
+                        <Users className="w-4 h-4 mb-1.5" />
+                        <span className="block text-xs font-semibold">
+                          Administradores
+                        </span>
+                        <span className="block text-[10px] text-zinc-500">
+                          {totalAdminsCount}{' '}
+                          {totalAdminsCount === 1 ? 'ativo (Principal)' : 'ativos'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="border border-zinc-200 bg-white p-4 sm:p-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2 border-b border-zinc-100 pb-2.5">
+                      <div className="flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 text-zinc-950 shrink-0" />
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-950">
+                          Alertas de Estoque ({dashboardStats.lowStockProducts.length})
+                        </h3>
+                      </div>
+                    </div>
+
+                    {dashboardStats.lowStockProducts.length === 0 ? (
+                      <p className="text-xs text-zinc-500 py-3">
+                        {products.length === 0
+                          ? 'Publique produtos para acompanhar os níveis de estoque.'
+                          : 'Todos os produtos possuem estoque confortável (acima de 3 unidades).'}
+                      </p>
+                    ) : (
+                      <div className="space-y-2 max-h-56 overflow-y-auto">
+                        {dashboardStats.lowStockProducts.map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between gap-3 p-2.5 border border-zinc-200 bg-zinc-50 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-semibold text-zinc-950 truncate">
+                                {item.name}
+                              </p>
+                              <p className="font-mono text-[11px] text-zinc-600">
+                                {item.sku} ·{' '}
+                                <strong className="text-zinc-950">
+                                  {item.stock === 0
+                                    ? 'Esgotado'
+                                    : `${item.stock} un. restante(s)`}
+                                </strong>
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void startEdit(item)}
+                              className="px-2.5 py-1 border border-zinc-950 text-zinc-950 font-semibold hover:bg-zinc-950 hover:text-white transition-colors shrink-0 cursor-pointer"
+                            >
+                              Repor
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Row: Recent Orders & Registered Accounts */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="border border-zinc-200 bg-white p-4 sm:p-5 space-y-3">
+                  <div className="flex items-center justify-between border-b border-zinc-100 pb-2.5">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-950">
+                      Últimos Pedidos
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setTab('orders')}
+                      className="text-xs font-semibold text-zinc-950 hover:underline cursor-pointer"
+                    >
+                      Ver todos ({orders.length})
+                    </button>
+                  </div>
+
+                  {orders.length === 0 ? (
+                    <p className="text-xs text-zinc-500 py-4">
+                      Nenhum pedido registrado ainda.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-zinc-100">
+                      {orders.slice(0, 5).map((order) => (
+                        <div
+                          key={order.id}
+                          className="py-2.5 flex items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-zinc-950 truncate">
+                              <span className="font-mono">#{order.orderNumber}</span> ·{' '}
+                              {order.customerName}
+                            </p>
+                            <p className="text-[11px] text-zinc-500 truncate">
+                              {ORDER_STATUS_LABELS[order.status] || order.status} ·{' '}
+                              {order.addressState}
+                            </p>
+                          </div>
+                          <span className="font-mono font-bold text-zinc-950 tabular-nums shrink-0">
+                            {formatMZN(order.totalCents)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="border border-zinc-200 bg-white p-4 sm:p-5 space-y-3">
+                  <div className="flex items-center justify-between border-b border-zinc-100 pb-2.5">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-950">
+                      Clientes Cadastrados ({registeredUsers.length})
+                    </h3>
+                  </div>
+
+                  {usersLoading ? (
+                    <p className="text-xs text-zinc-500 py-4">
+                      Carregando contas...
+                    </p>
+                  ) : registeredUsers.length === 0 ? (
+                    <p className="text-xs text-zinc-500 py-4">
+                      Nenhuma conta cadastrada no momento.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-zinc-100 max-h-60 overflow-y-auto">
+                      {registeredUsers.slice(0, 8).map((u) => (
+                        <div
+                          key={u.uid}
+                          className="py-2.5 flex items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-zinc-950 truncate">
+                              {u.name}
+                            </p>
+                            <p className="text-[11px] text-zinc-500 truncate">
+                              {u.email}
+                            </p>
+                          </div>
+                          <span className="font-mono text-[11px] text-zinc-600 shrink-0">
+                            {u.phone || u.addressState || 'Conta ativa'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
           {tab === 'create' && (
             <form onSubmit={handleSubmitProduct} className="space-y-5">
               {errorMsg && (
@@ -1506,10 +2002,9 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
           {tab === 'admins' && (
             <div className="space-y-6 max-w-2xl">
               <div className="border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-700 leading-relaxed">
-                Por segurança da loja, apenas <strong>2 contas administrativas</strong> podem
-                abrir e operar este painel: o <strong>Admin Principal</strong> e{' '}
-                <strong>1 Segundo Admin</strong>. Nenhum outro usuário consegue abrir ou
-                criar uma conta administrativa.
+                Apenas contas listadas nesta secção conseguem abrir e operar o painel
+                administrativo da <strong>Oficina auto Scanner</strong>. Contas normais
+                criadas pelos clientes dão acesso somente às compras e pedidos.
               </div>
 
               <div className="border border-zinc-200 p-5 space-y-2">
@@ -1521,22 +2016,80 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     Admin Principal
                   </span>
                 </div>
-                <p className="font-mono text-sm font-bold text-zinc-950">
+                <p className="font-mono text-sm font-bold text-zinc-950 break-all">
                   {BOOTSTRAPPED_ADMIN_EMAIL}
                 </p>
                 <p className="text-xs text-zinc-600">
-                  Controle completo de produtos, preços em Meticais, pedidos e gestão do
-                  Segundo Admin.
+                  Controle completo de produtos, preços em Meticais, pedidos e gestão da
+                  equipe administrativa.
                 </p>
               </div>
 
               <div className="border border-zinc-200 p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
-                    Conta 2 · Máximo 1 vaga
+                    Equipe ({additionalAdminsList.length}/10 adicionais)
                   </span>
                   <span className="text-xs font-semibold text-zinc-950">
-                    Segundo Admin
+                    Outros Administradores
+                  </span>
+                </div>
+
+                {additionalAdminsList.length === 0 ? (
+                  <p className="text-xs text-zinc-500 py-2 border border-dashed border-zinc-200 px-3">
+                    Nenhum outro administrador adicionado ainda. Use o formulário abaixo para
+                    adicionar um novo admin.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-zinc-200 border border-zinc-200">
+                    {additionalAdminsList.map((adminItem, idx) => (
+                      <div
+                        key={adminItem.email}
+                        className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 text-[11px] text-zinc-500 font-mono">
+                            <span>Admin #{idx + 2}</span>
+                            {adminItem.name && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-sans font-semibold text-zinc-800">
+                                  {adminItem.name}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                          <p className="font-mono text-xs sm:text-sm font-bold text-zinc-950 break-all mt-0.5">
+                            {adminItem.email}
+                          </p>
+                        </div>
+
+                        {isPrimaryAdmin && (
+                          <button
+                            type="button"
+                            disabled={removingAdminEmail === adminItem.email}
+                            onClick={() => void handleRemoveAdditionalAdmin(adminItem.email)}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-zinc-300 text-xs font-semibold text-zinc-700 hover:border-zinc-950 hover:text-zinc-950 cursor-pointer disabled:opacity-50 shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>
+                              {removingAdminEmail === adminItem.email ? 'Removendo...' : 'Remover'}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="border border-zinc-200 p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
+                    Novo Acesso
+                  </span>
+                  <span className="text-xs font-semibold text-zinc-950">
+                    Adicionar Outro Admin
                   </span>
                 </div>
 
@@ -1547,98 +2100,69 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   </div>
                 )}
 
-                {isPrimaryAdmin ? (
-                  <form onSubmit={handleSaveSecondAdmin} className="space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                          E-mail do Segundo Admin
-                        </label>
-                        <input
-                          type="email"
-                          value={secondAdminEmailInput}
-                          onChange={(e) => setSecondAdminEmailInput(e.target.value)}
-                          placeholder="segundoadmin@gmail.com"
-                          className="w-full px-3 py-2 text-sm border border-zinc-300 font-mono focus:outline-none focus:border-zinc-950"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                          Nome do Segundo Admin
-                        </label>
-                        <input
-                          type="text"
-                          value={secondAdminNameInput}
-                          onChange={(e) => setSecondAdminNameInput(e.target.value)}
-                          placeholder="Ex: Sócio / Gerente"
-                          className="w-full px-3 py-2 text-sm border border-zinc-300 focus:outline-none focus:border-zinc-950"
-                        />
-                      </div>
-                    </div>
-
+                <form onSubmit={handleAddAdmin} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                        Criar conta com senha (opcional — mín. 6 caracteres)
+                        E-mail do Novo Admin
                       </label>
                       <input
-                        type="password"
-                        minLength={6}
-                        value={secondAdminPasswordInput}
-                        onChange={(e) => setSecondAdminPasswordInput(e.target.value)}
-                        placeholder="Deixe em branco se já tiver conta ou entrar com Google"
+                        type="email"
+                        required
+                        value={newAdminEmailInput}
+                        onChange={(e) => setNewAdminEmailInput(e.target.value)}
+                        placeholder="novoadmin@gmail.com"
+                        className="w-full px-3 py-2 text-sm border border-zinc-300 font-mono focus:outline-none focus:border-zinc-950"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                        Nome do Admin
+                      </label>
+                      <input
+                        type="text"
+                        value={newAdminNameInput}
+                        onChange={(e) => setNewAdminNameInput(e.target.value)}
+                        placeholder="Ex: Gerente Pemba"
                         className="w-full px-3 py-2 text-sm border border-zinc-300 focus:outline-none focus:border-zinc-950"
                       />
-                      <p className="text-[11px] text-zinc-500 mt-1.5">
-                        Preencha uma senha para criar agora a conta de login do Segundo
-                        Admin (sem encerrar sua sessão). Ele receberá um e-mail de
-                        confirmação ou pode entrar diretamente com Google usando o mesmo
-                        endereço.
-                      </p>
                     </div>
+                  </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                      {adminConfig?.secondAdminEmail ? (
-                        <button
-                          type="button"
-                          disabled={savingAdmins}
-                          onClick={() => void handleRemoveSecondAdmin()}
-                          className="px-4 py-2 border border-zinc-300 text-xs font-semibold text-zinc-700 hover:border-zinc-950 hover:text-zinc-950 cursor-pointer disabled:opacity-50"
-                        >
-                          Remover Segundo Admin
-                        </button>
-                      ) : (
-                        <span className="text-xs text-zinc-500">
-                          Nenhum Segundo Admin autorizado no momento.
-                        </span>
-                      )}
-
-                      <button
-                        type="submit"
-                        disabled={savingAdmins}
-                        className="px-5 py-2.5 bg-zinc-950 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        {savingAdmins
-                          ? 'Salvando...'
-                          : secondAdminPasswordInput.trim()
-                            ? 'Criar Conta e Autorizar Segundo Admin'
-                            : 'Autorizar Segundo Admin'}
-                      </button>
-                    </div>
-                  </form>
-                ) : (
-                  <div className="space-y-2">
-                    <p className="font-mono text-sm font-bold text-zinc-950">
-                      {adminConfig?.secondAdminEmail || 'Configurado pelo Admin Principal'}
-                    </p>
-                    {adminConfig?.secondAdminName && (
-                      <p className="text-xs text-zinc-700">{adminConfig.secondAdminName}</p>
-                    )}
-                    <p className="text-xs text-zinc-500 pt-1">
-                      Você está conectado como Segundo Admin. Apenas o Admin Principal (
-                      {BOOTSTRAPPED_ADMIN_EMAIL}) pode alterar ou remover esta autorização.
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                      Criar conta com senha (opcional — mín. 6 caracteres)
+                    </label>
+                    <input
+                      type="password"
+                      minLength={6}
+                      value={newAdminPasswordInput}
+                      onChange={(e) => setNewAdminPasswordInput(e.target.value)}
+                      placeholder="Deixe em branco se já tiver conta ou entrar com Google"
+                      className="w-full px-3 py-2 text-sm border border-zinc-300 focus:outline-none focus:border-zinc-950"
+                    />
+                    <p className="text-[11px] text-zinc-500 mt-1.5">
+                      Preencha uma senha para criar agora a conta de login deste
+                      administrador (sem encerrar sua sessão). Ele receberá um e-mail de
+                      confirmação ou pode entrar diretamente com Google usando o mesmo
+                      endereço.
                     </p>
                   </div>
-                )}
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="submit"
+                      disabled={savingAdmins || additionalAdminsList.length >= 10}
+                      className="px-5 py-2.5 bg-zinc-950 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {savingAdmins
+                        ? 'Salvando...'
+                        : newAdminPasswordInput.trim()
+                          ? 'Criar Conta e Adicionar Admin'
+                          : 'Adicionar Outro Admin'}
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
           )}

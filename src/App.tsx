@@ -24,10 +24,10 @@ export default function App() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
-  const [adminInitialTab, setAdminInitialTab] = useState<AdminPanelTab>('create');
+  const [adminInitialTab, setAdminInitialTab] = useState<AdminPanelTab>('dashboard');
   const [pendingCheckoutAfterAuth, setPendingCheckoutAfterAuth] = useState(false);
 
-  const openAdminWithTab = (tab: AdminPanelTab = 'create') => {
+  const openAdminWithTab = (tab: AdminPanelTab = 'dashboard') => {
     setAdminInitialTab(tab);
     setAdminOpen(true);
   };
@@ -70,7 +70,7 @@ export default function App() {
           setAuthOpen(true);
         }}
         onOpenAccount={() => setAccountOpen(true)}
-        onOpenAdmin={() => openAdminWithTab('create')}
+        onOpenAdmin={() => openAdminWithTab('dashboard')}
       />
 
       <main className="flex-1">
@@ -129,7 +129,7 @@ export default function App() {
       <AccountModal
         open={accountOpen}
         onClose={() => setAccountOpen(false)}
-        onOpenAdmin={() => openAdminWithTab('create')}
+        onOpenAdmin={() => openAdminWithTab('dashboard')}
       />
 
       <AdminPanelModal

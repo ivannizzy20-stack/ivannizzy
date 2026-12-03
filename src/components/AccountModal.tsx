@@ -25,7 +25,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     userProfile,
     isAdmin,
     isPrimaryAdmin,
-    isSecondAdmin,
     orders,
     ordersLoading,
     saveUserProfile,
@@ -46,7 +45,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [addressNumber, setAddressNumber] = useState('');
   const [addressComplement, setAddressComplement] = useState('');
   const [addressCity, setAddressCity] = useState('');
-  const [addressState, setAddressState] = useState('Maputo Cidade');
+  const [addressState, setAddressState] = useState('Cabo Delgado');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -59,7 +58,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setAddressNumber(userProfile.addressNumber || '');
       setAddressComplement(userProfile.addressComplement || '');
       setAddressCity(userProfile.addressCity || '');
-      setAddressState(userProfile.addressState || 'Maputo Cidade');
+      setAddressState(userProfile.addressState || 'Cabo Delgado');
     }
   }, [userProfile]);
 
@@ -115,8 +114,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 {currentUser.email} ·{' '}
                 {isPrimaryAdmin
                   ? 'Admin Principal'
-                  : isSecondAdmin
-                    ? 'Segundo Admin'
+                  : isAdmin
+                    ? 'Administrador'
                     : 'Cliente · Compras e Pedidos'}
               </p>
             </div>

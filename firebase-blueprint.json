@@ -358,7 +358,7 @@
     },
     "AdminConfig": {
       "title": "AdminConfig",
-      "description": "Strict two-admin configuration storing Primary Admin and designated Second Admin.",
+      "description": "Administrator configuration storing Primary Admin and authorized additional administrators.",
       "type": "object",
       "properties": {
         "primaryAdminEmail": {
@@ -371,20 +371,28 @@
           "type": "string",
           "minLength": 0,
           "maxLength": 150,
-          "description": "Lowercase email of the single designated second administrator."
+          "description": "Lowercase email of the first designated additional administrator."
         },
         "secondAdminName": {
           "type": "string",
           "minLength": 0,
           "maxLength": 100,
-          "description": "Display name of the second administrator."
+          "description": "Display name of the first designated additional administrator."
+        },
+        "additionalAdminEmails": {
+          "type": "array",
+          "description": "Bounded list (max 10) of lowercase emails for additional authorized administrators."
+        },
+        "additionalAdmins": {
+          "type": "array",
+          "description": "Bounded list (max 10) of additional administrator objects with email and name."
         },
         "updatedBy": {
           "type": "string",
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "UID of the primary administrator."
+          "description": "UID of the administrator who last updated the list."
         },
         "updatedAt": {
           "type": "string",
@@ -644,7 +652,7 @@
     },
     "/admin_config/{configId}": {
       "schema": { "$ref": "#/entities/AdminConfig" },
-      "description": "Strict two-admin access configuration (Primary Admin and single designated Second Admin)."
+      "description": "Administrator access configuration (Primary Admin and authorized additional administrators)."
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },

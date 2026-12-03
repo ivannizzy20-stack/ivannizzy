@@ -136,7 +136,7 @@ export const Footer: React.FC<FooterProps> = ({
               <div className="space-y-2 text-xs text-zinc-400">
                 <div className="flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-zinc-300 shrink-0" />
-                  <span>Av. 24 de Julho, 1840 — Maputo, Moçambique</span>
+                  <span>Pemba, Cabo Delgado — Moçambique</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Clock className="w-4 h-4 text-zinc-300 shrink-0" />
@@ -225,7 +225,7 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
 
           <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
-            <p>© {new Date().getFullYear()} Oficina auto Scanner · Maputo, Moçambique.</p>
+            <p>© {new Date().getFullYear()} Oficina auto Scanner · Pemba, Cabo Delgado — Moçambique.</p>
             <p>Preços em Meticais (MT) · Pagamentos protegidos</p>
           </div>
         </div>

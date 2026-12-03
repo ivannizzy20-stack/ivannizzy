@@ -170,7 +170,7 @@ async function requireAdminAuth(req: Request): Promise<VerifiedFirebaseToken> {
     return decoded;
   }
 
-  // Verify Second Admin strictly against Firestore /admin_config/settings using caller's verified JWT
+  // Verify additional admin strictly against Firestore /admin_config/settings using caller's verified JWT
   const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CFG.projectId}/databases/${FIREBASE_CFG.firestoreDatabaseId}/documents/admin_config/settings`;
   const resp = await fetch(url, {
     headers: { Authorization: `Bearer ${idToken}` },
@@ -183,13 +183,25 @@ async function requireAdminAuth(req: Request): Promise<VerifiedFirebaseToken> {
   const docJson = (await resp.json()) as {
     fields?: {
       secondAdminEmail?: { stringValue?: string };
+      additionalAdminEmails?: {
+        arrayValue?: { values?: Array<{ stringValue?: string }> };
+      };
     };
   };
   const configuredSecond = (docJson.fields?.secondAdminEmail?.stringValue || '')
     .trim()
     .toLowerCase();
+  const configuredAdditional = (
+    docJson.fields?.additionalAdminEmails?.arrayValue?.values || []
+  )
+    .map((v) => (v.stringValue || '').trim().toLowerCase())
+    .filter(Boolean);
 
-  if (!configuredSecond || configuredSecond !== decoded.email) {
+  const isAuthorizedAdmin =
+    (configuredSecond !== '' && configuredSecond === decoded.email) ||
+    configuredAdditional.includes(decoded.email);
+
+  if (!isAuthorizedAdmin) {
     throw new Error('FORBIDDEN');
   }
 
@@ -332,7 +344,7 @@ async function startServer() {
         }
         if (msg === 'FORBIDDEN') {
           res.status(403).json({
-            error: 'Acesso negado: apenas Admin Principal e Segundo Admin.',
+            error: 'Acesso negado: apenas administradores autorizados.',
           });
           return;
         }
@@ -407,7 +419,7 @@ async function startServer() {
         }
         if (msg === 'FORBIDDEN') {
           res.status(403).json({
-            error: 'Acesso negado: apenas Admin Principal e Segundo Admin.',
+            error: 'Acesso negado: apenas administradores autorizados.',
           });
           return;
         }
@@ -482,7 +494,7 @@ async function startServer() {
         }
         if (msg === 'FORBIDDEN') {
           res.status(403).json({
-            error: 'Acesso negado: apenas Admin Principal e Segundo Admin.',
+            error: 'Acesso negado: apenas administradores autorizados.',
           });
           return;
         }

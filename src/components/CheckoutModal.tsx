@@ -59,8 +59,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [addressStreet, setAddressStreet] = useState('');
   const [addressNumber, setAddressNumber] = useState('');
   const [addressComplement, setAddressComplement] = useState('');
-  const [addressCity, setAddressCity] = useState('Maputo');
-  const [addressState, setAddressState] = useState('Maputo Cidade');
+  const [addressCity, setAddressCity] = useState('Pemba');
+  const [addressState, setAddressState] = useState('Cabo Delgado');
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('mpesa');
   const [mobileWalletPhone, setMobileWalletPhone] = useState('');
@@ -94,8 +94,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setAddressStreet((prev) => prev || userProfile.addressStreet || '');
       setAddressNumber((prev) => prev || userProfile.addressNumber || '');
       setAddressComplement((prev) => prev || userProfile.addressComplement || '');
-      setAddressCity((prev) => prev || userProfile.addressCity || 'Maputo');
-      setAddressState((prev) => prev || userProfile.addressState || 'Maputo Cidade');
+      setAddressCity((prev) => prev || userProfile.addressCity || 'Pemba');
+      setAddressState((prev) => prev || userProfile.addressState || 'Cabo Delgado');
     }
   }, [userProfile]);
 
@@ -473,7 +473,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         required
                         value={addressStreet}
                         onChange={(e) => setAddressStreet(e.target.value)}
-                        placeholder="Ex: Av. 24 de Julho, Polana"
+                        placeholder="Ex: Av. Eduardo Mondlane, Natite"
                         className="w-full px-3 py-2 text-sm border border-zinc-300 focus:outline-none focus:border-zinc-950"
                       />
                     </div>
