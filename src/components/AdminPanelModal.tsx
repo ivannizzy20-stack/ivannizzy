@@ -1,0 +1,1482 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Check,
+  ClipboardList,
+  Edit3,
+  Film,
+  ImagePlus,
+  PackagePlus,
+  Shield,
+  Trash2,
+  Upload,
+  Users,
+  Video,
+  X,
+} from 'lucide-react';
+import { useStore } from '../context/StoreContext';
+import { BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
+import { OrderStatus, Product, ProductCategory, PromoVideoSourceType } from '../types';
+import {
+  ORDER_STATUS_LABELS,
+  PRODUCT_LIMITS,
+  PROMO_VIDEO_LIMITS,
+  compressImageToDataUrl,
+  formatBytesMB,
+  formatMZN,
+  parsePromoVideoUrl,
+  validatePromoVideoFile,
+} from '../lib/validation';
+import { ResilientImage } from './ResilientImage';
+
+export type AdminPanelTab = 'create' | 'catalog' | 'orders' | 'video' | 'admins';
+
+interface AdminPanelModalProps {
+  open: boolean;
+  onClose: () => void;
+  initialTab?: AdminPanelTab;
+}
+
+export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
+  open,
+  onClose,
+  initialTab = 'create',
+}) => {
+  const {
+    isAdmin,
+    isPrimaryAdmin,
+    adminConfig,
+    products,
+    orders,
+    createProduct,
+    updateProduct,
+    quickUpdatePriceAndStock,
+    deleteProduct,
+    fetchProductPhotos,
+    promoVideo,
+    promoVideoPlayableUrl,
+    savePromoVideo,
+    deletePromoVideo,
+    updateOrderStatus,
+    saveSecondAdmin,
+    pushToast,
+  } = useStore();
+
+  const [tab, setTab] = useState<AdminPanelTab>(initialTab);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const [secondAdminEmailInput, setSecondAdminEmailInput] = useState('');
+  const [secondAdminNameInput, setSecondAdminNameInput] = useState('');
+  const [savingAdmins, setSavingAdmins] = useState(false);
+  const [adminErrorMsg, setAdminErrorMsg] = useState('');
+
+  // Promo video state
+  const [videoTitle, setVideoTitle] = useState('');
+  const [videoSubtitle, setVideoSubtitle] = useState('');
+  const [videoSourceType, setVideoSourceType] = useState<PromoVideoSourceType>('upload');
+  const [videoUrlInput, setVideoUrlInput] = useState('');
+  const [selectedVideoFile, setSelectedVideoFile] = useState<File | null>(null);
+  const [videoLocalPreviewUrl, setVideoLocalPreviewUrl] = useState('');
+  const [uploadProgressPct, setUploadProgressPct] = useState<number | null>(null);
+  const [uploadProgressText, setUploadProgressText] = useState('');
+  const [savingVideo, setSavingVideo] = useState(false);
+  const [videoErrorMsg, setVideoErrorMsg] = useState('');
+  const videoFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setTab(initialTab);
+    }
+  }, [open, initialTab]);
+
+  useEffect(() => {
+    setSecondAdminEmailInput(adminConfig?.secondAdminEmail || '');
+    setSecondAdminNameInput(adminConfig?.secondAdminName || '');
+  }, [adminConfig]);
+
+  useEffect(() => {
+    if (promoVideo) {
+      setVideoTitle(promoVideo.title || '');
+      setVideoSubtitle(promoVideo.subtitle || '');
+      setVideoSourceType(promoVideo.sourceType);
+      setVideoUrlInput(promoVideo.sourceType === 'url' ? promoVideo.videoUrl || '' : '');
+    }
+  }, [promoVideo]);
+
+  useEffect(() => {
+    return () => {
+      if (videoLocalPreviewUrl) {
+        URL.revokeObjectURL(videoLocalPreviewUrl);
+      }
+    };
+  }, [videoLocalPreviewUrl]);
+
+  const [quickEditId, setQuickEditId] = useState<string | null>(null);
+  const [quickPrice, setQuickPrice] = useState('');
+  const [quickStock, setQuickStock] = useState('');
+
+  const [name, setName] = useState('');
+  const [sku, setSku] = useState('');
+  const [category, setCategory] = useState<ProductCategory>('scanner');
+  const [brand, setBrand] = useState('Oficina auto Scanner');
+  const [priceMzn, setPriceMzn] = useState('');
+  const [stock, setStock] = useState('10');
+  const [compatibility, setCompatibility] = useState('');
+  const [warranty, setWarranty] = useState('12 meses garantia oficial');
+  const [description, setDescription] = useState('');
+  const [galleryImages, setGalleryImages] = useState<string[]>([]);
+  const [urlInput, setUrlInput] = useState('');
+  const [featured, setFeatured] = useState(true);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  if (!open || !isAdmin) return null;
+
+  const parseMznToCents = (raw: string): number => {
+    const cleaned = raw.trim().replace(/\s/g, '');
+    const normalized =
+      cleaned.includes(',') && cleaned.includes('.')
+        ? cleaned.replace(/\./g, '').replace(',', '.')
+        : cleaned.replace(',', '.');
+    const num = parseFloat(normalized);
+    return Number.isFinite(num) ? Math.round(num * 100) : NaN;
+  };
+
+  const livePriceCents = parseMznToCents(priceMzn);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setName('');
+    setSku('');
+    setCategory('scanner');
+    setBrand('Oficina auto Scanner');
+    setPriceMzn('');
+    setStock('10');
+    setCompatibility('');
+    setWarranty('12 meses garantia oficial');
+    setDescription('');
+    setGalleryImages([]);
+    setUrlInput('');
+    setUploadProgress('');
+    setFeatured(true);
+    setErrorMsg('');
+  };
+
+  const startEdit = async (p: Product) => {
+    setEditingId(p.id);
+    setName(p.name);
+    setSku(p.sku);
+    setCategory(p.category);
+    setBrand(p.brand);
+    setPriceMzn((p.priceCents / 100).toFixed(2).replace('.', ','));
+    setStock(String(p.stock));
+    setCompatibility(p.compatibility);
+    setWarranty(p.warranty);
+    setDescription(p.description);
+    setGalleryImages([p.imageUrl]);
+    setUrlInput('');
+    setFeatured(p.featured);
+    setErrorMsg('');
+    setTab('create');
+
+    try {
+      const storedPhotos = await fetchProductPhotos(p.id);
+      if (storedPhotos.length > 0) {
+        setGalleryImages(storedPhotos);
+      }
+    } catch {
+      // Fallback already populated with cover photo
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    setErrorMsg('');
+    const remainingSlots = PRODUCT_LIMITS.maxPhotos - galleryImages.length;
+    if (remainingSlots <= 0) {
+      setErrorMsg(`Limite máximo de ${PRODUCT_LIMITS.maxPhotos} fotos atingido.`);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    const filesToProcess = files.slice(0, remainingSlots);
+    setUploadingImage(true);
+    const loaded: string[] = [];
+
+    try {
+      for (let i = 0; i < filesToProcess.length; i++) {
+        setUploadProgress(`Processando ${i + 1} de ${filesToProcess.length} fotos...`);
+        const compressed = await compressImageToDataUrl(filesToProcess[i]);
+        loaded.push(compressed);
+      }
+
+      setGalleryImages((prev) => [...prev, ...loaded].slice(0, PRODUCT_LIMITS.maxPhotos));
+      pushToast(
+        `${loaded.length} ${loaded.length === 1 ? 'foto adicionada' : 'fotos adicionadas'} com sucesso.`,
+        'success'
+      );
+
+      if (files.length > remainingSlots) {
+        setErrorMsg(
+          `Apenas ${remainingSlots} fotos foram adicionadas para respeitar o máximo de ${PRODUCT_LIMITS.maxPhotos} fotos por produto.`
+        );
+      }
+    } catch (err) {
+      if (loaded.length > 0) {
+        setGalleryImages((prev) => [...prev, ...loaded].slice(0, PRODUCT_LIMITS.maxPhotos));
+      }
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Não foi possível carregar todas as imagens.'
+      );
+    } finally {
+      setUploadingImage(false);
+      setUploadProgress('');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleAddUrlPhoto = () => {
+    const clean = urlInput.trim();
+    if (!clean) return;
+    if (!clean.startsWith('https://')) {
+      setErrorMsg('A URL da foto deve começar com https://');
+      return;
+    }
+    if (galleryImages.length >= PRODUCT_LIMITS.maxPhotos) {
+      setErrorMsg(`Limite máximo de ${PRODUCT_LIMITS.maxPhotos} fotos por produto.`);
+      return;
+    }
+    setErrorMsg('');
+    setGalleryImages((prev) => [...prev, clean]);
+    setUrlInput('');
+  };
+
+  const setAsCoverPhoto = (idx: number) => {
+    if (idx === 0) return;
+    setGalleryImages((prev) => {
+      const next = [...prev];
+      const [chosen] = next.splice(idx, 1);
+      return [chosen, ...next];
+    });
+  };
+
+  const removePhotoAt = (idx: number) => {
+    setGalleryImages((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleSubmitProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+
+    const priceCents = parseMznToCents(priceMzn);
+    const parsedStock = parseInt(stock, 10);
+
+    if (!Number.isFinite(priceCents) || priceCents < 100) {
+      setErrorMsg('Informe um preço válido em Meticais (ex: 15000,00).');
+      return;
+    }
+
+    if (galleryImages.length === 0) {
+      setErrorMsg('Envie pelo menos 1 foto do seu dispositivo ou adicione uma URL HTTPS.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload = {
+        name,
+        sku: sku.toUpperCase(),
+        category,
+        brand,
+        priceCents,
+        stock: Number.isFinite(parsedStock) ? parsedStock : 0,
+        compatibility,
+        warranty,
+        description,
+        imageUrl: galleryImages[0],
+        images: galleryImages,
+        featured,
+      };
+      if (editingId) {
+        await updateProduct(editingId, payload);
+      } else {
+        await createProduct(payload);
+      }
+      resetForm();
+      setTab('catalog');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Erro ao salvar produto.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const startQuickEdit = (p: Product) => {
+    setQuickEditId(p.id);
+    setQuickPrice((p.priceCents / 100).toFixed(2).replace('.', ','));
+    setQuickStock(String(p.stock));
+  };
+
+  const saveQuickEdit = async (productId: string) => {
+    const cents = parseMznToCents(quickPrice);
+    const stk = parseInt(quickStock, 10);
+    if (!Number.isFinite(cents) || cents < 100) {
+      pushToast('Preço em Meticais inválido.', 'error');
+      return;
+    }
+    if (!Number.isInteger(stk) || stk < 0) {
+      pushToast('Quantidade em estoque inválida.', 'error');
+      return;
+    }
+    await quickUpdatePriceAndStock(productId, cents, stk);
+    setQuickEditId(null);
+  };
+
+  const handleSaveSecondAdmin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminErrorMsg('');
+    if (!secondAdminEmailInput.trim()) {
+      setAdminErrorMsg('Informe o e-mail do Segundo Admin ou clique em Remover.');
+      return;
+    }
+    setSavingAdmins(true);
+    try {
+      await saveSecondAdmin(secondAdminEmailInput, secondAdminNameInput);
+    } catch (err) {
+      setAdminErrorMsg(
+        err instanceof Error ? err.message : 'Erro ao atualizar Segundo Admin.'
+      );
+    } finally {
+      setSavingAdmins(false);
+    }
+  };
+
+  const handleRemoveSecondAdmin = async () => {
+    setAdminErrorMsg('');
+    setSavingAdmins(true);
+    try {
+      await saveSecondAdmin('', '');
+      setSecondAdminEmailInput('');
+      setSecondAdminNameInput('');
+    } catch (err) {
+      setAdminErrorMsg(
+        err instanceof Error ? err.message : 'Erro ao remover Segundo Admin.'
+      );
+    } finally {
+      setSavingAdmins(false);
+    }
+  };
+
+  const handleVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setVideoErrorMsg('');
+    try {
+      validatePromoVideoFile(file);
+      if (videoLocalPreviewUrl) {
+        URL.revokeObjectURL(videoLocalPreviewUrl);
+      }
+      const nextPreview = URL.createObjectURL(file);
+      setVideoSourceType('upload');
+      setSelectedVideoFile(file);
+      setVideoLocalPreviewUrl(nextPreview);
+      pushToast(`Vídeo selecionado (${formatBytesMB(file.size)}).`, 'success');
+    } catch (err) {
+      setVideoErrorMsg(
+        err instanceof Error ? err.message : 'Não foi possível selecionar o vídeo.'
+      );
+    } finally {
+      if (videoFileInputRef.current) videoFileInputRef.current.value = '';
+    }
+  };
+
+  const handleSubmitPromoVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setVideoErrorMsg('');
+
+    if (videoTitle.trim().length < PROMO_VIDEO_LIMITS.titleMin) {
+      setVideoErrorMsg('Informe um título para a publicidade.');
+      return;
+    }
+
+    if (videoSourceType === 'url') {
+      const parsed = parsePromoVideoUrl(videoUrlInput);
+      if (!parsed) {
+        setVideoErrorMsg(
+          'Informe um link HTTPS válido (YouTube, Vimeo ou arquivo .mp4).'
+        );
+        return;
+      }
+    } else if (
+      !selectedVideoFile &&
+      !(promoVideo?.sourceType === 'upload' && promoVideoPlayableUrl)
+    ) {
+      setVideoErrorMsg('Selecione um vídeo do dispositivo (até 250 MB) ou cole um link HTTPS.');
+      return;
+    }
+
+    setSavingVideo(true);
+    setUploadProgressPct(null);
+    setUploadProgressText('');
+    try {
+      await savePromoVideo({
+        title: videoTitle,
+        subtitle: videoSubtitle,
+        sourceType: videoSourceType,
+        videoUrl: videoSourceType === 'url' ? videoUrlInput : '',
+        videoFile: selectedVideoFile,
+        keepExistingUpload:
+          videoSourceType === 'upload' &&
+          !selectedVideoFile &&
+          promoVideo?.sourceType === 'upload',
+        onUploadProgress: (pct, loaded, total) => {
+          setUploadProgressPct(pct);
+          setUploadProgressText(
+            `Enviando ${pct}% (${formatBytesMB(loaded)} / ${formatBytesMB(total)})`
+          );
+        },
+      });
+      setSelectedVideoFile(null);
+    } catch (err) {
+      setVideoErrorMsg(
+        err instanceof Error ? err.message : 'Erro ao publicar vídeo.'
+      );
+    } finally {
+      setSavingVideo(false);
+      setUploadProgressPct(null);
+      setUploadProgressText('');
+    }
+  };
+
+  const handleRemovePromoVideo = async () => {
+    setVideoErrorMsg('');
+    setSavingVideo(true);
+    try {
+      await deletePromoVideo();
+      setVideoTitle('');
+      setVideoSubtitle('');
+      setVideoUrlInput('');
+      setSelectedVideoFile(null);
+      if (videoLocalPreviewUrl) {
+        URL.revokeObjectURL(videoLocalPreviewUrl);
+        setVideoLocalPreviewUrl('');
+      }
+    } catch (err) {
+      setVideoErrorMsg(
+        err instanceof Error ? err.message : 'Erro ao remover vídeo.'
+      );
+    } finally {
+      setSavingVideo(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Painel Administrativo"
+    >
+      <div className="bg-white text-zinc-950 w-full max-w-5xl border border-zinc-200 my-auto">
+        <div className="px-6 py-4 bg-zinc-950 text-white flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <Shield className="w-4 h-4 text-white shrink-0" />
+            <div>
+              <h2 className="font-display text-lg font-bold tracking-tight">
+                Painel Administrativo · Oficina auto Scanner (MZN)
+              </h2>
+              <p className="text-[11px] text-zinc-400">
+                Acesso ativo: {isPrimaryAdmin ? 'Admin Principal' : 'Segundo Admin'} (limite máximo: 2 administradores)
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar painel administrativo"
+            className="p-1.5 text-zinc-400 hover:text-white cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="px-6 pt-3 border-b border-zinc-200 flex flex-wrap items-center gap-6 bg-zinc-50">
+          <button
+            type="button"
+            onClick={() => setTab('create')}
+            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+              tab === 'create'
+                ? 'border-zinc-950 text-zinc-950'
+                : 'border-transparent text-zinc-500 hover:text-zinc-950'
+            }`}
+          >
+            <PackagePlus className="w-4 h-4" />
+            <span>
+              {editingId ? 'Editar Item' : 'Adicionar Scanner / Peça'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTab('catalog')}
+            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+              tab === 'catalog'
+                ? 'border-zinc-950 text-zinc-950'
+                : 'border-transparent text-zinc-500 hover:text-zinc-950'
+            }`}
+          >
+            <Edit3 className="w-4 h-4" />
+            <span>Gerenciar Preços e Catálogo ({products.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTab('orders')}
+            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+              tab === 'orders'
+                ? 'border-zinc-950 text-zinc-950'
+                : 'border-transparent text-zinc-500 hover:text-zinc-950'
+            }`}
+          >
+            <ClipboardList className="w-4 h-4" />
+            <span>Pedidos Recebidos ({orders.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTab('video')}
+            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+              tab === 'video'
+                ? 'border-zinc-950 text-zinc-950'
+                : 'border-transparent text-zinc-500 hover:text-zinc-950'
+            }`}
+          >
+            <Film className="w-4 h-4" />
+            <span>Vídeo Publicidade</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTab('admins')}
+            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+              tab === 'admins'
+                ? 'border-zinc-950 text-zinc-950'
+                : 'border-transparent text-zinc-500 hover:text-zinc-950'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>Admin e Segundo Admin (2)</span>
+          </button>
+        </div>
+
+        <div className="p-6 max-h-[75vh] overflow-y-auto">
+          {tab === 'create' && (
+            <form onSubmit={handleSubmitProduct} className="space-y-5">
+              {errorMsg && (
+                <div className="p-3 border border-zinc-900 bg-zinc-100 text-xs text-zinc-950 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+                <div className="md:col-span-7 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                        Categoria
+                      </label>
+                      <select
+                        value={category}
+                        onChange={(e) =>
+                          setCategory(e.target.value as ProductCategory)
+                        }
+                        className="w-full px-3 py-2 text-sm border border-zinc-300 bg-white focus:outline-none focus:border-zinc-950"
+                      >
+                        <option value="scanner">Scanner Automotivo</option>
+                        <option value="part">Peça Automotiva</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                        Código SKU
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={sku}
+                        onChange={(e) => setSku(e.target.value.toUpperCase())}
+                        placeholder="EX: OAS-SCN-950"
+                        className="w-full px-3 py-2 text-sm border border-zinc-300 font-mono uppercase focus:outline-none focus:border-zinc-950"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                      Nome do Scanner ou Peça
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Ex: Scanner Automotivo OBD2 Bi-Direcional"
+                      className="w-full px-3 py-2 text-sm border border-zinc-300 focus:outline-none focus:border-zinc-950"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                        Marca / Fabricante
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={brand}
+                        onChange={(e) => setBrand(e.target.value)}
+                        className="w-full px-3 py-2 text-sm border border-zinc-300 focus:outline-none focus:border-zinc-950"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                        Preço em Metical (MT)
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={priceMzn}
+                        onChange={(e) => setPriceMzn(e.target.value)}
+                        placeholder="Ex: 25000,00"
+                        className="w-full px-3 py-2 text-sm border border-zinc-300 font-mono focus:outline-none focus:border-zinc-950"
+                      />
+                      {Number.isFinite(livePriceCents) && livePriceCents >= 100 && (
+                        <span className="text-[11px] font-mono text-zinc-500 mt-1 block tabular-nums">
+                          Exibição: {formatMZN(livePriceCents)}
+                        </span>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                        Estoque (un.)
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={0}
+                        max={100000}
+                        value={stock}
+                        onChange={(e) => setStock(e.target.value)}
+                        className="w-full px-3 py-2 text-sm border border-zinc-300 font-mono focus:outline-none focus:border-zinc-950"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                        Compatibilidade / Protocolos
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={compatibility}
+                        onChange={(e) => setCompatibility(e.target.value)}
+                        placeholder="OBD2 · CAN-FD · Linha Leve e Diesel"
+                        className="w-full px-3 py-2 text-sm border border-zinc-300 focus:outline-none focus:border-zinc-950"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                        Garantia
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={warranty}
+                        onChange={(e) => setWarranty(e.target.value)}
+                        className="w-full px-3 py-2 text-sm border border-zinc-300 focus:outline-none focus:border-zinc-950"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                      Descrição Técnica
+                    </label>
+                    <textarea
+                      required
+                      rows={3}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Detalhe funções diagnósticas, aplicação mecânica e itens inclusos..."
+                      className="w-full px-3 py-2 text-sm border border-zinc-300 focus:outline-none focus:border-zinc-950"
+                    />
+                  </div>
+                </div>
+
+                {/* Multi-Photo Upload & Gallery Box (12+ photos supported) */}
+                <div className="md:col-span-5 space-y-4">
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-xs font-semibold text-zinc-700">
+                        Galeria de Fotos (até {PRODUCT_LIMITS.maxPhotos} fotos)
+                      </label>
+                      <span className="font-mono text-[11px] font-semibold text-zinc-950 tabular-nums">
+                        {galleryImages.length} / {PRODUCT_LIMITS.maxPhotos}
+                      </span>
+                    </div>
+
+                    <div className="aspect-[4/3] border border-dashed border-zinc-400 bg-zinc-50 overflow-hidden relative flex items-center justify-center">
+                      {galleryImages[0] ? (
+                        <>
+                          <ResilientImage
+                            src={galleryImages[0]}
+                            alt={name || 'Foto principal do produto'}
+                            category={category}
+                            className="w-full h-full object-cover"
+                          />
+                          <span className="absolute top-2 left-2 px-2 py-0.5 bg-zinc-950/90 text-white text-[10px] font-mono uppercase tracking-wider">
+                            Foto Principal
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removePhotoAt(0)}
+                            className="absolute top-2 right-2 px-2.5 py-1 bg-zinc-950/85 text-white text-[11px] font-medium hover:bg-zinc-950 cursor-pointer"
+                          >
+                            Remover
+                          </button>
+                        </>
+                      ) : (
+                        <div className="p-6 text-center">
+                          <ImagePlus className="w-8 h-8 text-zinc-400 mx-auto mb-2" />
+                          <p className="text-xs font-medium text-zinc-700 mb-1">
+                            Envie 1 ou mais de 12 fotos do produto
+                          </p>
+                          <p className="text-[11px] text-zinc-500">
+                            Selecione várias fotos de uma vez do computador/telemóvel.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/jpg,image/png,image/webp"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+
+                    <button
+                      type="button"
+                      disabled={uploadingImage || galleryImages.length >= PRODUCT_LIMITS.maxPhotos}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="mt-2.5 w-full py-2.5 px-4 bg-zinc-950 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>
+                        {uploadingImage
+                          ? uploadProgress || 'Processando fotos...'
+                          : galleryImages.length === 0
+                            ? 'Carregar Fotos do Dispositivo (múltiplas)'
+                            : `Adicionar Mais Fotos (${galleryImages.length}/${PRODUCT_LIMITS.maxPhotos})`}
+                      </span>
+                    </button>
+                  </div>
+
+                  {galleryImages.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-[11px] text-zinc-600">
+                        <span>
+                          {galleryImages.length} {galleryImages.length === 1 ? 'foto na galeria' : 'fotos na galeria'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setGalleryImages([])}
+                          className="underline hover:text-zinc-950 cursor-pointer"
+                        >
+                          Limpar todas
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-4 gap-2 max-h-48 overflow-y-auto p-1 border border-zinc-200 bg-zinc-50">
+                        {galleryImages.map((img, idx) => (
+                          <div
+                            key={`${idx}-${img.slice(0, 24)}`}
+                            className={`relative aspect-square border bg-white overflow-hidden group ${
+                              idx === 0 ? 'border-zinc-950 ring-1 ring-zinc-950' : 'border-zinc-200'
+                            }`}
+                          >
+                            <img
+                              src={img}
+                              alt={`Foto ${idx + 1}`}
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="absolute bottom-0.5 left-0.5 px-1 bg-zinc-950/80 text-white text-[9px] font-mono">
+                              #{idx + 1}
+                            </span>
+                            {idx !== 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setAsCoverPhoto(idx)}
+                                title="Definir como capa"
+                                className="absolute top-0.5 left-0.5 px-1 py-0.5 bg-zinc-950/80 text-white text-[9px] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                              >
+                                Capa
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              aria-label={`Remover foto ${idx + 1}`}
+                              onClick={() => removePhotoAt(idx)}
+                              className="absolute top-0.5 right-0.5 p-0.5 bg-zinc-950/85 text-white hover:bg-zinc-950 cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                      Ou adicione link (URL HTTPS) à galeria
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="url"
+                        value={urlInput}
+                        onChange={(e) => setUrlInput(e.target.value)}
+                        placeholder="https://exemplo.com/foto.jpg"
+                        className="flex-1 px-3 py-2 text-xs border border-zinc-300 font-mono focus:outline-none focus:border-zinc-950"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddUrlPhoto}
+                        className="px-3 py-2 border border-zinc-950 text-zinc-950 text-xs font-semibold hover:bg-zinc-950 hover:text-white transition-colors shrink-0 cursor-pointer"
+                      >
+                        Adicionar
+                      </button>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs font-medium text-zinc-800 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={featured}
+                      onChange={(e) => setFeatured(e.target.checked)}
+                      className="accent-zinc-950 w-4 h-4"
+                    />
+                    <span>Exibir em destaque no início do catálogo</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-zinc-200 flex items-center justify-end gap-3">
+                {editingId && (
+                  <button
+                    type="button"
+                    onClick={resetForm}
+                    className="px-4 py-2.5 border border-zinc-300 text-xs font-semibold hover:border-zinc-950 cursor-pointer"
+                  >
+                    Cancelar Edição
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={submitting || uploadingImage}
+                  className="px-6 py-2.5 bg-zinc-950 text-white text-xs sm:text-sm font-semibold hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {submitting
+                    ? 'Salvando...'
+                    : editingId
+                      ? 'Atualizar Produto'
+                      : 'Publicar Produto'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {tab === 'catalog' && (
+            <div className="space-y-4">
+              {products.length === 0 ? (
+                <div className="border border-zinc-200 bg-zinc-50 p-10 text-center space-y-3">
+                  <p className="text-sm font-semibold text-zinc-950">
+                    Nenhum produto publicado ainda
+                  </p>
+                  <p className="text-xs text-zinc-600 max-w-md mx-auto">
+                    Use a aba Adicionar Scanner / Peça para publicar suas próprias fotos e
+                    preços em Meticais (MT).
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTab('create')}
+                    className="px-5 py-2.5 bg-zinc-950 text-white text-xs font-semibold hover:bg-zinc-800 cursor-pointer"
+                  >
+                    Adicionar Produto
+                  </button>
+                </div>
+              ) : (
+                <div className="overflow-x-auto border border-zinc-200">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-600 uppercase tracking-wider">
+                      <tr>
+                        <th className="py-3 px-4 font-semibold">SKU</th>
+                        <th className="py-3 px-4 font-semibold">Produto</th>
+                        <th className="py-3 px-4 font-semibold">Categoria</th>
+                        <th className="py-3 px-4 font-semibold text-right">
+                          Preço (MT)
+                        </th>
+                        <th className="py-3 px-4 font-semibold text-right">Estoque</th>
+                        <th className="py-3 px-4 font-semibold text-right">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-200">
+                      {products.map((p) => {
+                        const isQuickEditing = quickEditId === p.id;
+                        return (
+                          <tr key={p.id} className="hover:bg-zinc-50">
+                            <td className="py-3 px-4 font-mono tabular-nums text-zinc-600 whitespace-nowrap">
+                              {p.sku}
+                            </td>
+                            <td className="py-3 px-4 font-medium text-zinc-950">
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-9 h-9 border border-zinc-200 bg-zinc-100 shrink-0 overflow-hidden">
+                                  <ResilientImage
+                                    src={p.imageUrl}
+                                    alt={p.name}
+                                    category={p.category}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </div>
+                                <div>
+                                  <span>{p.name}</span>
+                                  {(p.photoCount || 1) > 1 && (
+                                    <span className="block text-[11px] font-mono text-zinc-500">
+                                      {p.photoCount} fotos publicadas
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 text-zinc-600 whitespace-nowrap">
+                              {p.category === 'scanner' ? 'Scanner' : 'Peça'}
+                            </td>
+                            <td className="py-3 px-4 font-mono tabular-nums text-right font-semibold whitespace-nowrap">
+                              {isQuickEditing ? (
+                                <input
+                                  type="text"
+                                  value={quickPrice}
+                                  onChange={(e) => setQuickPrice(e.target.value)}
+                                  aria-label="Novo preço em Meticais"
+                                  className="w-28 px-2 py-1 text-right border border-zinc-950 bg-white font-mono text-xs"
+                                />
+                              ) : (
+                                formatMZN(p.priceCents)
+                              )}
+                            </td>
+                            <td className="py-3 px-4 font-mono tabular-nums text-right whitespace-nowrap">
+                              {isQuickEditing ? (
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={quickStock}
+                                  onChange={(e) => setQuickStock(e.target.value)}
+                                  aria-label="Novo estoque"
+                                  className="w-20 px-2 py-1 text-right border border-zinc-950 bg-white font-mono text-xs"
+                                />
+                              ) : (
+                                `${p.stock} un.`
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                {isQuickEditing ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => void saveQuickEdit(p.id)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-zinc-950 text-white cursor-pointer"
+                                    >
+                                      <Check className="w-3 h-3" />
+                                      <span>Salvar</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setQuickEditId(null)}
+                                      className="px-2 py-1 border border-zinc-300 text-zinc-700 cursor-pointer"
+                                    >
+                                      Cancelar
+                                    </button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => startQuickEdit(p)}
+                                      className="px-2.5 py-1 border border-zinc-300 text-zinc-800 hover:border-zinc-950 cursor-pointer"
+                                    >
+                                      Preço/Qtd
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => void startEdit(p)}
+                                      className="px-2.5 py-1 border border-zinc-300 text-zinc-800 hover:border-zinc-950 cursor-pointer"
+                                    >
+                                      Editar Tudo
+                                    </button>
+                                    {confirmDeleteId === p.id ? (
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          await deleteProduct(p.id);
+                                          setConfirmDeleteId(null);
+                                        }}
+                                        className="px-2.5 py-1 bg-zinc-950 text-white cursor-pointer"
+                                      >
+                                        Confirmar
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        aria-label={`Remover ${p.name}`}
+                                        onClick={() => setConfirmDeleteId(p.id)}
+                                        className="p-1.5 border border-zinc-300 text-zinc-600 hover:text-zinc-950 hover:border-zinc-950 cursor-pointer"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === 'orders' && (
+            <div className="space-y-3">
+              {orders.length === 0 ? (
+                <p className="text-sm text-zinc-500 text-center py-10 border border-zinc-200 bg-zinc-50">
+                  Nenhum pedido recebido até o momento.
+                </p>
+              ) : (
+                orders.map((order) => (
+                  <div
+                    key={order.id}
+                    className="border border-zinc-200 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="font-mono font-bold text-zinc-950">
+                          #{order.orderNumber}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-semibold text-zinc-800">
+                          {order.customerName}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-zinc-500">{order.customerEmail}</span>
+                      </div>
+                      <p className="text-xs text-zinc-600">
+                        {order.addressStreet}, {order.addressNumber} — {order.addressCity},{' '}
+                        {order.addressState} · {order.paymentSummary}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="font-mono text-sm font-bold tabular-nums">
+                        {formatMZN(order.totalCents)}
+                      </span>
+                      <select
+                        value={order.status}
+                        aria-label={`Status do pedido ${order.orderNumber}`}
+                        onChange={(e) =>
+                          void updateOrderStatus(
+                            order.id,
+                            e.target.value as OrderStatus
+                          )
+                        }
+                        className="px-2.5 py-1.5 text-xs border border-zinc-300 bg-white focus:outline-none focus:border-zinc-950 cursor-pointer"
+                      >
+                        {Object.entries(ORDER_STATUS_LABELS).map(
+                          ([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          )
+                        )}
+                      </select>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {tab === 'video' && (
+            <form onSubmit={handleSubmitPromoVideo} className="space-y-5 max-w-3xl">
+              <div className="border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-700 leading-relaxed">
+                Publique um <strong>vídeo de publicidade</strong> exibido em destaque na
+                página inicial da loja. Envie um vídeo diretamente do seu telemóvel/computador
+                (<strong>suporta até 250 MB</strong>) ou cole um link do YouTube, Vimeo ou MP4 HTTPS.
+              </div>
+
+              {videoErrorMsg && (
+                <div className="p-3 border border-zinc-900 bg-zinc-100 text-xs text-zinc-950 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{videoErrorMsg}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+                <div className="md:col-span-6 space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                      Título da Campanha / Publicidade
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={PROMO_VIDEO_LIMITS.titleMax}
+                      value={videoTitle}
+                      onChange={(e) => setVideoTitle(e.target.value)}
+                      placeholder="Ex: Novo Scanner Bidirecional em Ação na Oficina"
+                      className="w-full px-3 py-2 text-sm border border-zinc-300 focus:outline-none focus:border-zinc-950"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                      Descrição Curta (opcional)
+                    </label>
+                    <textarea
+                      rows={3}
+                      maxLength={PROMO_VIDEO_LIMITS.subtitleMax}
+                      value={videoSubtitle}
+                      onChange={(e) => setVideoSubtitle(e.target.value)}
+                      placeholder="Apresente sua oficina, promoções da semana ou demonstração do equipamento..."
+                      className="w-full px-3 py-2 text-sm border border-zinc-300 focus:outline-none focus:border-zinc-950"
+                    />
+                  </div>
+
+                  <div>
+                    <span className="block text-xs font-semibold text-zinc-700 mb-1.5">
+                      Origem do Vídeo
+                    </span>
+                    <div className="grid grid-cols-2 border border-zinc-200 bg-zinc-100 p-1">
+                      <button
+                        type="button"
+                        onClick={() => setVideoSourceType('upload')}
+                        className={`py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                          videoSourceType === 'upload'
+                            ? 'bg-white text-zinc-950 shadow-xs'
+                            : 'text-zinc-600 hover:text-zinc-950'
+                        }`}
+                      >
+                        Enviar Vídeo (MP4/WebM)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVideoSourceType('url')}
+                        className={`py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                          videoSourceType === 'url'
+                            ? 'bg-white text-zinc-950 shadow-xs'
+                            : 'text-zinc-600 hover:text-zinc-950'
+                        }`}
+                      >
+                        Link YouTube / HTTPS
+                      </button>
+                    </div>
+                  </div>
+
+                  {videoSourceType === 'upload' ? (
+                    <div className="space-y-2.5">
+                      <input
+                        ref={videoFileInputRef}
+                        type="file"
+                        accept="video/mp4,video/webm,video/quicktime"
+                        onChange={handleVideoFileChange}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingVideo}
+                        onClick={() => videoFileInputRef.current?.click()}
+                        className="w-full py-2.5 px-4 bg-zinc-950 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>
+                          Selecionar Vídeo do Dispositivo (até 250 MB)
+                        </span>
+                      </button>
+
+                      {selectedVideoFile && (
+                        <p className="text-[11px] font-mono text-zinc-700 truncate">
+                          Arquivo: {selectedVideoFile.name} ({formatBytesMB(selectedVideoFile.size)})
+                        </p>
+                      )}
+
+                      {uploadProgressPct !== null && (
+                        <div className="space-y-1">
+                          <div className="w-full h-2 bg-zinc-200 overflow-hidden">
+                            <div
+                              className="h-full bg-zinc-950 transition-all duration-200"
+                              style={{ width: `${uploadProgressPct}%` }}
+                            />
+                          </div>
+                          <p className="text-[11px] font-mono text-zinc-700 tabular-nums">
+                            {uploadProgressText}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                        Link do Vídeo (YouTube, Shorts, Vimeo ou .mp4 HTTPS)
+                      </label>
+                      <input
+                        type="url"
+                        value={videoUrlInput}
+                        onChange={(e) => setVideoUrlInput(e.target.value)}
+                        placeholder="https://www.youtube.com/watch?v=..."
+                        className="w-full px-3 py-2 text-xs border border-zinc-300 font-mono focus:outline-none focus:border-zinc-950"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="md:col-span-6 space-y-2">
+                  <span className="block text-xs font-semibold text-zinc-700">
+                    Prévia do Mini Vídeo
+                  </span>
+                  <div className="aspect-video border border-zinc-300 bg-zinc-950 flex items-center justify-center overflow-hidden">
+                    {(() => {
+                      if (videoSourceType === 'url') {
+                        const parsed = parsePromoVideoUrl(videoUrlInput);
+                        if (!parsed) {
+                          return (
+                            <div className="p-6 text-center text-zinc-400">
+                              <Video className="w-8 h-8 mx-auto mb-2 opacity-60" />
+                              <p className="text-xs">Cole um link HTTPS para visualizar</p>
+                            </div>
+                          );
+                        }
+                        if (parsed.kind === 'iframe') {
+                          return (
+                            <iframe
+                              src={parsed.src}
+                              title="Prévia do vídeo"
+                              className="w-full h-full border-0"
+                              allowFullScreen
+                            />
+                          );
+                        }
+                        return (
+                          <video
+                            src={parsed.src}
+                            controls
+                            playsInline
+                            className="w-full h-full object-contain bg-black"
+                          />
+                        );
+                      }
+
+                      const previewSrc =
+                        videoLocalPreviewUrl ||
+                        (promoVideo?.sourceType === 'upload' ? promoVideoPlayableUrl : '');
+                      if (previewSrc) {
+                        return (
+                          <video
+                            key={previewSrc}
+                            src={previewSrc}
+                            controls
+                            playsInline
+                            className="w-full h-full object-contain bg-black"
+                          />
+                        );
+                      }
+
+                      return (
+                        <div className="p-6 text-center text-zinc-400">
+                          <Film className="w-8 h-8 mx-auto mb-2 opacity-60" />
+                          <p className="text-xs">Nenhum mini vídeo selecionado ainda</p>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-zinc-200 flex flex-wrap items-center justify-between gap-3">
+                {promoVideo ? (
+                  <button
+                    type="button"
+                    disabled={savingVideo}
+                    onClick={() => void handleRemovePromoVideo()}
+                    className="px-4 py-2.5 border border-zinc-300 text-xs font-semibold text-zinc-700 hover:border-zinc-950 hover:text-zinc-950 cursor-pointer disabled:opacity-50"
+                  >
+                    Remover Vídeo Publicado
+                  </button>
+                ) : (
+                  <span className="text-xs text-zinc-500">
+                    Nenhum vídeo publicado na página inicial no momento.
+                  </span>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={savingVideo}
+                  className="px-6 py-2.5 bg-zinc-950 text-white text-xs sm:text-sm font-semibold hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {savingVideo ? 'Enviando e Publicando...' : 'Publicar Vídeo de Publicidade'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {tab === 'admins' && (
+            <div className="space-y-6 max-w-2xl">
+              <div className="border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-700 leading-relaxed">
+                Por segurança da loja, apenas <strong>2 contas administrativas</strong> podem
+                abrir e operar este painel: o <strong>Admin Principal</strong> e{' '}
+                <strong>1 Segundo Admin</strong>. Nenhum outro usuário consegue abrir ou
+                criar uma conta administrativa.
+              </div>
+
+              <div className="border border-zinc-200 p-5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
+                    Conta 1 · Permanente
+                  </span>
+                  <span className="text-xs font-semibold text-zinc-950">
+                    Admin Principal
+                  </span>
+                </div>
+                <p className="font-mono text-sm font-bold text-zinc-950">
+                  {BOOTSTRAPPED_ADMIN_EMAIL}
+                </p>
+                <p className="text-xs text-zinc-600">
+                  Controle completo de produtos, preços em Meticais, pedidos e gestão do
+                  Segundo Admin.
+                </p>
+              </div>
+
+              <div className="border border-zinc-200 p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
+                    Conta 2 · Máximo 1 vaga
+                  </span>
+                  <span className="text-xs font-semibold text-zinc-950">
+                    Segundo Admin
+                  </span>
+                </div>
+
+                {adminErrorMsg && (
+                  <div className="p-3 border border-zinc-900 bg-zinc-100 text-xs text-zinc-950 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{adminErrorMsg}</span>
+                  </div>
+                )}
+
+                {isPrimaryAdmin ? (
+                  <form onSubmit={handleSaveSecondAdmin} className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                          E-mail do Segundo Admin
+                        </label>
+                        <input
+                          type="email"
+                          value={secondAdminEmailInput}
+                          onChange={(e) => setSecondAdminEmailInput(e.target.value)}
+                          placeholder="segundoadmin@gmail.com"
+                          className="w-full px-3 py-2 text-sm border border-zinc-300 font-mono focus:outline-none focus:border-zinc-950"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                          Nome do Segundo Admin
+                        </label>
+                        <input
+                          type="text"
+                          value={secondAdminNameInput}
+                          onChange={(e) => setSecondAdminNameInput(e.target.value)}
+                          placeholder="Ex: Sócio / Gerente"
+                          className="w-full px-3 py-2 text-sm border border-zinc-300 focus:outline-none focus:border-zinc-950"
+                        />
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] text-zinc-500">
+                      O Segundo Admin deve entrar na plataforma com Google (ou e-mail
+                      verificado) usando exatamente o endereço cadastrado acima para que o
+                      Painel Admin seja liberado automaticamente.
+                    </p>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                      {adminConfig?.secondAdminEmail ? (
+                        <button
+                          type="button"
+                          disabled={savingAdmins}
+                          onClick={() => void handleRemoveSecondAdmin()}
+                          className="px-4 py-2 border border-zinc-300 text-xs font-semibold text-zinc-700 hover:border-zinc-950 hover:text-zinc-950 cursor-pointer disabled:opacity-50"
+                        >
+                          Remover Segundo Admin
+                        </button>
+                      ) : (
+                        <span className="text-xs text-zinc-500">
+                          Nenhum Segundo Admin autorizado no momento.
+                        </span>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={savingAdmins}
+                        className="px-5 py-2.5 bg-zinc-950 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {savingAdmins ? 'Salvando...' : 'Autorizar Segundo Admin'}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="font-mono text-sm font-bold text-zinc-950">
+                      {adminConfig?.secondAdminEmail || 'Configurado pelo Admin Principal'}
+                    </p>
+                    {adminConfig?.secondAdminName && (
+                      <p className="text-xs text-zinc-700">{adminConfig.secondAdminName}</p>
+                    )}
+                    <p className="text-xs text-zinc-500 pt-1">
+                      Você está conectado como Segundo Admin. Apenas o Admin Principal (
+                      {BOOTSTRAPPED_ADMIN_EMAIL}) pode alterar ou remover esta autorização.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

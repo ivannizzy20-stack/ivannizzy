@@ -1,0 +1,658 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Automotive diagnostic scanner or automotive replacement part sold by Oficina auto Scanner in Metical (MZN).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Display name of the scanner or automotive part."
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Unique uppercase SKU identifier."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["scanner", "part"],
+          "description": "Product category: scanner or automotive part."
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Manufacturer or brand name."
+        },
+        "priceCents": {
+          "type": "integer",
+          "description": "Unit price in MZN centavos (Metical)."
+        },
+        "stock": {
+          "type": "integer",
+          "description": "Available inventory units."
+        },
+        "compatibility": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Supported vehicle protocols, OBD2 standards, or vehicle models."
+        },
+        "warranty": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Manufacturer warranty period."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 2000,
+          "description": "Detailed technical specification and overview."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 400000,
+          "description": "Relative asset path, HTTPS image URL, or compressed base64 data URI."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the product appears in the featured storefront grid."
+        },
+        "photoCount": {
+          "type": "integer",
+          "description": "Total number of published photos in the product gallery."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who created the product."
+        },
+        "lastOrderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Optional order ID linking atomic customer stock deduction."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "name",
+        "sku",
+        "category",
+        "brand",
+        "priceCents",
+        "stock",
+        "compatibility",
+        "warranty",
+        "description",
+        "imageUrl",
+        "featured",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductPhoto": {
+      "title": "ProductPhoto",
+      "description": "Individual gallery photo for a product, stored in a subcollection to support publishing more than 12 photos per product.",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent product document ID."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 400000,
+          "description": "Relative asset path, HTTPS image URL, or compressed base64 data URI."
+        },
+        "position": {
+          "type": "integer",
+          "description": "Sort order index in the product gallery."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who uploaded the photo."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "productId",
+        "imageUrl",
+        "position",
+        "createdBy",
+        "createdAt"
+      ]
+    },
+    "PromoVideo": {
+      "title": "PromoVideo",
+      "description": "Promotional mini-video configuration published by admins for the storefront advertising block.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Headline displayed beside the promotional video."
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400,
+          "description": "Supporting advertising copy."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["upload", "url"],
+          "description": "Whether the video comes from an uploaded file in chunks or an HTTPS URL."
+        },
+        "videoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000,
+          "description": "HTTPS video URL, YouTube/Vimeo link, or server-streamed /api/promo-video/stream/ path."
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "MIME type of the uploaded video file."
+        },
+        "chunkCount": {
+          "type": "integer",
+          "description": "Number of chunks stored under the chunks subcollection when sourceType is upload."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who published the video."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server publish timestamp."
+        }
+      },
+      "required": [
+        "title",
+        "subtitle",
+        "sourceType",
+        "videoUrl",
+        "mimeType",
+        "chunkCount",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "PromoVideoChunk": {
+      "title": "PromoVideoChunk",
+      "description": "Base64 chunk of an uploaded promotional mini-video stored safely below Firestore 1MB limit.",
+      "type": "object",
+      "properties": {
+        "mediaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent site_media document ID."
+        },
+        "index": {
+          "type": "integer",
+          "description": "Zero-based chunk sequence index."
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500000,
+          "description": "Chunk slice of the base64 video payload."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who uploaded the chunk."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": [
+        "mediaId",
+        "index",
+        "data",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "User": {
+      "title": "User",
+      "description": "Customer or admin profile containing PII protected by owner/admin access.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Full customer name."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150,
+          "description": "Customer email address."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30,
+          "description": "Customer phone or WhatsApp number (+258)."
+        },
+        "documentId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20,
+          "description": "NUIT or BI tax/identity identifier."
+        },
+        "addressCep": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20,
+          "description": "Postal code or landmark reference."
+        },
+        "addressStreet": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 140,
+          "description": "Avenue, street, or neighborhood."
+        },
+        "addressNumber": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20,
+          "description": "House or building number."
+        },
+        "addressComplement": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Optional address complement."
+        },
+        "addressCity": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "City or district name."
+        },
+        "addressState": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30,
+          "description": "Mozambique province."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["customer", "admin"],
+          "description": "Access role; self-registration only permits customer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "email",
+        "role",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminConfig": {
+      "title": "AdminConfig",
+      "description": "Strict two-admin configuration storing Primary Admin and designated Second Admin.",
+      "type": "object",
+      "properties": {
+        "primaryAdminEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150,
+          "description": "Fixed email of the primary administrator."
+        },
+        "secondAdminEmail": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 150,
+          "description": "Lowercase email of the single designated second administrator."
+        },
+        "secondAdminName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Display name of the second administrator."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the primary administrator."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "primaryAdminEmail",
+        "secondAdminEmail",
+        "secondAdminName",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer purchase order in Metical (MZN) with shipping details and sanitized payment summary.",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24,
+          "pattern": "^OAS-[0-9A-Z]+$",
+          "description": "Human-readable order code."
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Recipient full name."
+        },
+        "customerEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150,
+          "description": "Recipient email."
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 30,
+          "description": "Recipient contact phone."
+        },
+        "customerDocument": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 20,
+          "description": "Recipient NUIT or BI."
+        },
+        "addressCep": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20,
+          "description": "Optional postal code or reference."
+        },
+        "addressStreet": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Shipping avenue or neighborhood."
+        },
+        "addressNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "Shipping house/building number."
+        },
+        "addressComplement": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Optional shipping complement."
+        },
+        "addressCity": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Shipping city."
+        },
+        "addressState": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 30,
+          "description": "Shipping province in Mozambique."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["mpesa", "emola", "credit_card", "bank_transfer"],
+          "description": "Selected payment method."
+        },
+        "paymentSummary": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Masked payment summary (never raw card/CVV)."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Total units purchased."
+        },
+        "subtotalCents": {
+          "type": "integer",
+          "description": "Subtotal in MZN centavos before discounts and shipping."
+        },
+        "discountCents": {
+          "type": "integer",
+          "description": "Applied discount in MZN centavos."
+        },
+        "shippingCents": {
+          "type": "integer",
+          "description": "Shipping cost in MZN centavos."
+        },
+        "totalCents": {
+          "type": "integer",
+          "description": "Final order total in MZN centavos."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "paid", "preparing", "shipped", "delivered", "cancelled"],
+          "description": "Order fulfillment status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "orderNumber",
+        "userId",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "customerDocument",
+        "addressStreet",
+        "addressNumber",
+        "addressCity",
+        "addressState",
+        "paymentMethod",
+        "paymentSummary",
+        "itemCount",
+        "subtotalCents",
+        "discountCents",
+        "shippingCents",
+        "totalCents",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Individual product line item inside an order subcollection.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent order document ID."
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced product document ID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Snapshot of product name."
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Snapshot of product SKU."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["scanner", "part"],
+          "description": "Snapshot of product category."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 400000,
+          "description": "Snapshot of product image path or data URI."
+        },
+        "unitPriceCents": {
+          "type": "integer",
+          "description": "Unit price in MZN centavos at purchase time."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Purchased quantity."
+        }
+      },
+      "required": [
+        "orderId",
+        "userId",
+        "productId",
+        "name",
+        "sku",
+        "category",
+        "imageUrl",
+        "unitPriceCents",
+        "quantity"
+      ]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable catalog of automotive scanners and parts, writable by admins (and atomic stock decrement by verified checkout)."
+    },
+    "/products/{productId}/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/ProductPhoto" },
+      "description": "Publicly readable product photo gallery supporting 12+ images per product, writable exclusively by admins."
+    },
+    "/site_media/{mediaId}": {
+      "schema": { "$ref": "#/entities/PromoVideo" },
+      "description": "Publicly readable storefront advertising mini-video metadata, writable exclusively by admins."
+    },
+    "/site_media/{mediaId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/PromoVideoChunk" },
+      "description": "Chunked payload storage for admin-uploaded promotional mini-videos."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private customer/user profile PII, strictly accessible only by the owner or an admin."
+    },
+    "/admin_config/{configId}": {
+      "schema": { "$ref": "#/entities/AdminConfig" },
+      "description": "Strict two-admin access configuration (Primary Admin and single designated Second Admin)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer purchase orders, readable/listable only by the owning user or an admin."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItem" },
+      "description": "Order line items subcollection bound to parent order ownership."
+    }
+  }
+}

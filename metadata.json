@@ -1,0 +1,6 @@
+{
+  "name": "Oficina auto Scanner",
+  "description": "Plataforma de vendas de scanners automotivos profissionais e peças de alta precisão com painel administrativo e checkout seguro.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
