@@ -85,14 +85,14 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-2 sm:p-6 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pdp-title"
     >
-      <div className="bg-white text-zinc-950 w-full max-w-4xl border border-zinc-200 overflow-hidden my-auto">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-200">
-          <div className="flex items-center gap-2 text-xs text-zinc-500">
+      <div className="bg-white text-zinc-950 w-full max-w-4xl max-h-[94dvh] flex flex-col border border-zinc-200 overflow-hidden my-auto">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 sm:py-4 border-b border-zinc-200 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs text-zinc-500 min-w-0">
             <span className="uppercase tracking-wider font-semibold text-zinc-900">
               {product.category === 'scanner' ? 'Scanner Automotivo' : 'Peça Automotiva'}
             </span>
@@ -111,14 +111,14 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fechar detalhes"
-            className="p-2 text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 transition-colors cursor-pointer"
+            className="p-2 text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 transition-colors shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12">
-          <div className="md:col-span-6 bg-zinc-100 border-b md:border-b-0 md:border-r border-zinc-200 flex flex-col justify-center p-6 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-12 overflow-y-auto flex-1">
+          <div className="md:col-span-6 bg-zinc-100 border-b md:border-b-0 md:border-r border-zinc-200 flex flex-col justify-center p-4 sm:p-6 gap-3">
             <div className="w-full aspect-[4/3] overflow-hidden bg-white border border-zinc-200 relative">
               <ResilientImage
                 src={currentSrc}
@@ -152,7 +152,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
 
             {displayedPhotos.length > 1 && (
-              <div className="grid grid-cols-6 gap-1.5 max-h-32 overflow-y-auto">
+              <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 max-h-32 overflow-y-auto">
                 {displayedPhotos.map((src, idx) => (
                   <button
                     key={`${idx}-${src.slice(0, 20)}`}
@@ -176,7 +176,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             )}
           </div>
 
-          <div className="md:col-span-6 p-6 sm:p-8 flex flex-col justify-between">
+          <div className="md:col-span-6 p-4 sm:p-6 md:p-8 flex flex-col justify-between">
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-zinc-500 mb-1">
                 {product.brand}

@@ -1,5 +1,12 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { deleteApp, initializeApp } from 'firebase/app';
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  GoogleAuthProvider,
+  sendEmailVerification,
+  signOut,
+  updateProfile,
+} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -10,6 +17,28 @@ export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'ivannizzy20@gmail.com';
+
+export async function createAccountInSecondaryApp(
+  email: string,
+  password: string,
+  displayName: string
+): Promise<void> {
+  const tempApp = initializeApp(
+    firebaseConfig,
+    `oas-admin-create-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+  );
+  const tempAuth = getAuth(tempApp);
+  try {
+    const cred = await createUserWithEmailAndPassword(tempAuth, email, password);
+    if (displayName.trim()) {
+      await updateProfile(cred.user, { displayName: displayName.trim() });
+    }
+    await sendEmailVerification(cred.user);
+  } finally {
+    await signOut(tempAuth).catch(() => undefined);
+    await deleteApp(tempApp).catch(() => undefined);
+  }
+}
 
 export enum OperationType {
   CREATE = 'create',

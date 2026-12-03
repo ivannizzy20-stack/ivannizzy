@@ -155,13 +155,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Acesso à conta Oficina auto Scanner"
     >
-      <div className="bg-white text-zinc-950 w-full max-w-md border border-zinc-200 my-auto">
-        <div className="px-6 py-4 border-b border-zinc-200 flex items-center justify-between">
+      <div className="bg-white text-zinc-950 w-full max-w-md max-h-[94dvh] flex flex-col border border-zinc-200 my-auto overflow-hidden">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-zinc-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <Lock className="w-4 h-4 text-zinc-950" />
             <h2 className="font-display text-lg font-bold tracking-tight">
@@ -178,7 +178,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
         </div>
 
-        <div className="p-6 sm:p-7 space-y-6">
+        <div className="p-4 sm:p-7 space-y-5 sm:space-y-6 overflow-y-auto flex-1">
           <div>
             <button
               type="button"
@@ -260,7 +260,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     className="w-full px-3 py-2.5 text-sm border border-zinc-300 focus:outline-none focus:border-zinc-950"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-zinc-700 mb-1">
                       Telefone (+258)

@@ -85,14 +85,14 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
           <div
             role="tablist"
             aria-label="Filtrar por categoria"
-            className="inline-flex items-center p-1 bg-zinc-100 border border-zinc-200 self-start"
+            className="grid grid-cols-3 sm:inline-flex items-center p-1 bg-zinc-100 border border-zinc-200 w-full sm:w-auto self-start"
           >
             <button
               type="button"
               role="tab"
               aria-selected={selectedCategory === 'all'}
               onClick={() => onSelectCategory('all')}
-              className={`px-4 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-2 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors text-center whitespace-nowrap cursor-pointer ${
                 selectedCategory === 'all'
                   ? 'bg-zinc-950 text-white'
                   : 'text-zinc-600 hover:text-zinc-950'
@@ -105,7 +105,7 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
               role="tab"
               aria-selected={selectedCategory === 'scanner'}
               onClick={() => onSelectCategory('scanner')}
-              className={`px-4 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-2 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors text-center whitespace-nowrap cursor-pointer ${
                 selectedCategory === 'scanner'
                   ? 'bg-zinc-950 text-white'
                   : 'text-zinc-600 hover:text-zinc-950'
@@ -118,13 +118,13 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
               role="tab"
               aria-selected={selectedCategory === 'part'}
               onClick={() => onSelectCategory('part')}
-              className={`px-4 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-2 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors text-center whitespace-nowrap cursor-pointer ${
                 selectedCategory === 'part'
                   ? 'bg-zinc-950 text-white'
                   : 'text-zinc-600 hover:text-zinc-950'
               }`}
             >
-              Peças Automotivas
+              Peças
             </button>
           </div>
 

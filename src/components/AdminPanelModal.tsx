@@ -68,6 +68,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
   const [secondAdminEmailInput, setSecondAdminEmailInput] = useState('');
   const [secondAdminNameInput, setSecondAdminNameInput] = useState('');
+  const [secondAdminPasswordInput, setSecondAdminPasswordInput] = useState('');
   const [savingAdmins, setSavingAdmins] = useState(false);
   const [adminErrorMsg, setAdminErrorMsg] = useState('');
 
@@ -348,9 +349,18 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
       setAdminErrorMsg('Informe o e-mail do Segundo Admin ou clique em Remover.');
       return;
     }
+    if (secondAdminPasswordInput.trim() && secondAdminPasswordInput.trim().length < 6) {
+      setAdminErrorMsg('A senha inicial deve ter pelo menos 6 caracteres.');
+      return;
+    }
     setSavingAdmins(true);
     try {
-      await saveSecondAdmin(secondAdminEmailInput, secondAdminNameInput);
+      await saveSecondAdmin(
+        secondAdminEmailInput,
+        secondAdminNameInput,
+        secondAdminPasswordInput
+      );
+      setSecondAdminPasswordInput('');
     } catch (err) {
       setAdminErrorMsg(
         err instanceof Error ? err.message : 'Erro ao atualizar Segundo Admin.'
@@ -367,6 +377,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
       await saveSecondAdmin('', '');
       setSecondAdminEmailInput('');
       setSecondAdminNameInput('');
+      setSecondAdminPasswordInput('');
     } catch (err) {
       setAdminErrorMsg(
         err instanceof Error ? err.message : 'Erro ao remover Segundo Admin.'
@@ -481,21 +492,21 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-0 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Painel Administrativo"
     >
-      <div className="bg-white text-zinc-950 w-full max-w-5xl border border-zinc-200 my-auto">
-        <div className="px-6 py-4 bg-zinc-950 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+      <div className="bg-white text-zinc-950 w-full max-w-5xl h-[100dvh] sm:h-auto sm:max-h-[92dvh] flex flex-col border-0 sm:border border-zinc-200 my-auto overflow-hidden">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-zinc-950 text-white flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <Shield className="w-4 h-4 text-white shrink-0" />
-            <div>
-              <h2 className="font-display text-lg font-bold tracking-tight">
+            <div className="min-w-0">
+              <h2 className="font-display text-sm sm:text-lg font-bold tracking-tight truncate">
                 Painel Administrativo · Oficina auto Scanner (MZN)
               </h2>
-              <p className="text-[11px] text-zinc-400">
-                Acesso ativo: {isPrimaryAdmin ? 'Admin Principal' : 'Segundo Admin'} (limite máximo: 2 administradores)
+              <p className="text-[11px] text-zinc-400 truncate">
+                Acesso ativo: {isPrimaryAdmin ? 'Admin Principal' : 'Segundo Admin'} (máx. 2 administradores)
               </p>
             </div>
           </div>
@@ -503,17 +514,17 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fechar painel administrativo"
-            className="p-1.5 text-zinc-400 hover:text-white cursor-pointer"
+            className="p-1.5 text-zinc-400 hover:text-white shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="px-6 pt-3 border-b border-zinc-200 flex flex-wrap items-center gap-6 bg-zinc-50">
+        <div className="px-4 sm:px-6 pt-3 border-b border-zinc-200 flex items-center gap-5 sm:gap-6 overflow-x-auto whitespace-nowrap bg-zinc-50 shrink-0">
           <button
             type="button"
             onClick={() => setTab('create')}
-            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 shrink-0 ${
               tab === 'create'
                 ? 'border-zinc-950 text-zinc-950'
                 : 'border-transparent text-zinc-500 hover:text-zinc-950'
@@ -528,33 +539,33 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
           <button
             type="button"
             onClick={() => setTab('catalog')}
-            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 shrink-0 ${
               tab === 'catalog'
                 ? 'border-zinc-950 text-zinc-950'
                 : 'border-transparent text-zinc-500 hover:text-zinc-950'
             }`}
           >
             <Edit3 className="w-4 h-4" />
-            <span>Gerenciar Preços e Catálogo ({products.length})</span>
+            <span>Catálogo ({products.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setTab('orders')}
-            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 shrink-0 ${
               tab === 'orders'
                 ? 'border-zinc-950 text-zinc-950'
                 : 'border-transparent text-zinc-500 hover:text-zinc-950'
             }`}
           >
             <ClipboardList className="w-4 h-4" />
-            <span>Pedidos Recebidos ({orders.length})</span>
+            <span>Pedidos ({orders.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setTab('video')}
-            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 shrink-0 ${
               tab === 'video'
                 ? 'border-zinc-950 text-zinc-950'
                 : 'border-transparent text-zinc-500 hover:text-zinc-950'
@@ -567,7 +578,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
           <button
             type="button"
             onClick={() => setTab('admins')}
-            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 shrink-0 ${
               tab === 'admins'
                 ? 'border-zinc-950 text-zinc-950'
                 : 'border-transparent text-zinc-500 hover:text-zinc-950'
@@ -578,7 +589,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
           </button>
         </div>
 
-        <div className="p-6 max-h-[75vh] overflow-y-auto">
+        <div className="p-4 sm:p-6 flex-1 overflow-y-auto">
           {tab === 'create' && (
             <form onSubmit={handleSubmitProduct} className="space-y-5">
               {errorMsg && (
@@ -810,7 +821,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           Limpar todas
                         </button>
                       </div>
-                      <div className="grid grid-cols-4 gap-2 max-h-48 overflow-y-auto p-1 border border-zinc-200 bg-zinc-50">
+                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-48 overflow-y-auto p-1 border border-zinc-200 bg-zinc-50">
                         {galleryImages.map((img, idx) => (
                           <div
                             key={`${idx}-${img.slice(0, 24)}`}
@@ -831,7 +842,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                                 type="button"
                                 onClick={() => setAsCoverPhoto(idx)}
                                 title="Definir como capa"
-                                className="absolute top-0.5 left-0.5 px-1 py-0.5 bg-zinc-950/80 text-white text-[9px] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                                className="absolute top-0.5 left-0.5 px-1 py-0.5 bg-zinc-950/85 text-white text-[9px] opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer"
                               >
                                 Capa
                               </button>
@@ -854,7 +865,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     <label className="block text-xs font-semibold text-zinc-700 mb-1">
                       Ou adicione link (URL HTTPS) à galeria
                     </label>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         type="url"
                         value={urlInput}
@@ -929,145 +940,283 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   </button>
                 </div>
               ) : (
-                <div className="overflow-x-auto border border-zinc-200">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-600 uppercase tracking-wider">
-                      <tr>
-                        <th className="py-3 px-4 font-semibold">SKU</th>
-                        <th className="py-3 px-4 font-semibold">Produto</th>
-                        <th className="py-3 px-4 font-semibold">Categoria</th>
-                        <th className="py-3 px-4 font-semibold text-right">
-                          Preço (MT)
-                        </th>
-                        <th className="py-3 px-4 font-semibold text-right">Estoque</th>
-                        <th className="py-3 px-4 font-semibold text-right">Ações</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-zinc-200">
-                      {products.map((p) => {
-                        const isQuickEditing = quickEditId === p.id;
-                        return (
-                          <tr key={p.id} className="hover:bg-zinc-50">
-                            <td className="py-3 px-4 font-mono tabular-nums text-zinc-600 whitespace-nowrap">
-                              {p.sku}
-                            </td>
-                            <td className="py-3 px-4 font-medium text-zinc-950">
-                              <div className="flex items-center gap-2.5">
-                                <div className="w-9 h-9 border border-zinc-200 bg-zinc-100 shrink-0 overflow-hidden">
-                                  <ResilientImage
-                                    src={p.imageUrl}
-                                    alt={p.name}
-                                    category={p.category}
-                                    className="w-full h-full object-cover"
-                                  />
-                                </div>
-                                <div>
-                                  <span>{p.name}</span>
-                                  {(p.photoCount || 1) > 1 && (
-                                    <span className="block text-[11px] font-mono text-zinc-500">
-                                      {p.photoCount} fotos publicadas
-                                    </span>
-                                  )}
-                                </div>
+                <>
+                  {/* Mobile Product Cards */}
+                  <div className="md:hidden space-y-3">
+                    {products.map((p) => {
+                      const isQuickEditing = quickEditId === p.id;
+                      return (
+                        <div key={p.id} className="border border-zinc-200 p-3.5 space-y-3 bg-white">
+                          <div className="flex items-start gap-3">
+                            <div className="w-12 h-12 border border-zinc-200 bg-zinc-100 shrink-0 overflow-hidden">
+                              <ResilientImage
+                                src={p.imageUrl}
+                                alt={p.name}
+                                category={p.category}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 text-[11px] text-zinc-500">
+                                <span className="font-mono">{p.sku}</span>
+                                <span>·</span>
+                                <span>{p.category === 'scanner' ? 'Scanner' : 'Peça'}</span>
                               </div>
-                            </td>
-                            <td className="py-3 px-4 text-zinc-600 whitespace-nowrap">
-                              {p.category === 'scanner' ? 'Scanner' : 'Peça'}
-                            </td>
-                            <td className="py-3 px-4 font-mono tabular-nums text-right font-semibold whitespace-nowrap">
-                              {isQuickEditing ? (
+                              <p className="text-sm font-semibold text-zinc-950 leading-snug">
+                                {p.name}
+                              </p>
+                              {(p.photoCount || 1) > 1 && (
+                                <p className="text-[11px] font-mono text-zinc-500">
+                                  {p.photoCount} fotos publicadas
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {isQuickEditing ? (
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <label className="block text-[10px] font-semibold text-zinc-600 mb-1">
+                                  Preço (MT)
+                                </label>
                                 <input
                                   type="text"
                                   value={quickPrice}
                                   onChange={(e) => setQuickPrice(e.target.value)}
                                   aria-label="Novo preço em Meticais"
-                                  className="w-28 px-2 py-1 text-right border border-zinc-950 bg-white font-mono text-xs"
+                                  className="w-full px-2.5 py-1.5 border border-zinc-950 bg-white font-mono text-xs"
                                 />
-                              ) : (
-                                formatMZN(p.priceCents)
-                              )}
-                            </td>
-                            <td className="py-3 px-4 font-mono tabular-nums text-right whitespace-nowrap">
-                              {isQuickEditing ? (
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-semibold text-zinc-600 mb-1">
+                                  Estoque
+                                </label>
                                 <input
                                   type="number"
                                   min={0}
                                   value={quickStock}
                                   onChange={(e) => setQuickStock(e.target.value)}
                                   aria-label="Novo estoque"
-                                  className="w-20 px-2 py-1 text-right border border-zinc-950 bg-white font-mono text-xs"
+                                  className="w-full px-2.5 py-1.5 border border-zinc-950 bg-white font-mono text-xs"
                                 />
-                              ) : (
-                                `${p.stock} un.`
-                              )}
-                            </td>
-                            <td className="py-3 px-4 text-right whitespace-nowrap">
-                              <div className="inline-flex items-center gap-1.5">
-                                {isQuickEditing ? (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() => void saveQuickEdit(p.id)}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-zinc-950 text-white cursor-pointer"
-                                    >
-                                      <Check className="w-3 h-3" />
-                                      <span>Salvar</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setQuickEditId(null)}
-                                      className="px-2 py-1 border border-zinc-300 text-zinc-700 cursor-pointer"
-                                    >
-                                      Cancelar
-                                    </button>
-                                  </>
-                                ) : (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() => startQuickEdit(p)}
-                                      className="px-2.5 py-1 border border-zinc-300 text-zinc-800 hover:border-zinc-950 cursor-pointer"
-                                    >
-                                      Preço/Qtd
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => void startEdit(p)}
-                                      className="px-2.5 py-1 border border-zinc-300 text-zinc-800 hover:border-zinc-950 cursor-pointer"
-                                    >
-                                      Editar Tudo
-                                    </button>
-                                    {confirmDeleteId === p.id ? (
-                                      <button
-                                        type="button"
-                                        onClick={async () => {
-                                          await deleteProduct(p.id);
-                                          setConfirmDeleteId(null);
-                                        }}
-                                        className="px-2.5 py-1 bg-zinc-950 text-white cursor-pointer"
-                                      >
-                                        Confirmar
-                                      </button>
-                                    ) : (
-                                      <button
-                                        type="button"
-                                        aria-label={`Remover ${p.name}`}
-                                        onClick={() => setConfirmDeleteId(p.id)}
-                                        className="p-1.5 border border-zinc-300 text-zinc-600 hover:text-zinc-950 hover:border-zinc-950 cursor-pointer"
-                                      >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                      </button>
-                                    )}
-                                  </>
-                                )}
                               </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-between text-xs pt-1 border-t border-zinc-100">
+                              <span className="font-mono font-bold text-zinc-950 tabular-nums">
+                                {formatMZN(p.priceCents)}
+                              </span>
+                              <span className="font-mono text-zinc-600 tabular-nums">
+                                {p.stock} un. em estoque
+                              </span>
+                            </div>
+                          )}
+
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            {isQuickEditing ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => void saveQuickEdit(p.id)}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-zinc-950 text-white text-xs font-semibold cursor-pointer"
+                                >
+                                  <Check className="w-3 h-3" />
+                                  <span>Salvar</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setQuickEditId(null)}
+                                  className="px-3 py-1.5 border border-zinc-300 text-xs text-zinc-700 cursor-pointer"
+                                >
+                                  Cancelar
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => startQuickEdit(p)}
+                                  className="px-2.5 py-1.5 border border-zinc-300 text-xs text-zinc-800 hover:border-zinc-950 cursor-pointer"
+                                >
+                                  Preço/Qtd
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void startEdit(p)}
+                                  className="px-2.5 py-1.5 border border-zinc-300 text-xs text-zinc-800 hover:border-zinc-950 cursor-pointer"
+                                >
+                                  Editar Tudo
+                                </button>
+                                {confirmDeleteId === p.id ? (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      await deleteProduct(p.id);
+                                      setConfirmDeleteId(null);
+                                    }}
+                                    className="px-2.5 py-1.5 bg-zinc-950 text-white text-xs cursor-pointer"
+                                  >
+                                    Confirmar
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    aria-label={`Remover ${p.name}`}
+                                    onClick={() => setConfirmDeleteId(p.id)}
+                                    className="p-1.5 border border-zinc-300 text-zinc-600 hover:text-zinc-950 hover:border-zinc-950 cursor-pointer ml-auto"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Product Table */}
+                  <div className="hidden md:block overflow-x-auto border border-zinc-200">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-600 uppercase tracking-wider">
+                        <tr>
+                          <th className="py-3 px-4 font-semibold">SKU</th>
+                          <th className="py-3 px-4 font-semibold">Produto</th>
+                          <th className="py-3 px-4 font-semibold">Categoria</th>
+                          <th className="py-3 px-4 font-semibold text-right">
+                            Preço (MT)
+                          </th>
+                          <th className="py-3 px-4 font-semibold text-right">Estoque</th>
+                          <th className="py-3 px-4 font-semibold text-right">Ações</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-200">
+                        {products.map((p) => {
+                          const isQuickEditing = quickEditId === p.id;
+                          return (
+                            <tr key={p.id} className="hover:bg-zinc-50">
+                              <td className="py-3 px-4 font-mono tabular-nums text-zinc-600 whitespace-nowrap">
+                                {p.sku}
+                              </td>
+                              <td className="py-3 px-4 font-medium text-zinc-950">
+                                <div className="flex items-center gap-2.5">
+                                  <div className="w-9 h-9 border border-zinc-200 bg-zinc-100 shrink-0 overflow-hidden">
+                                    <ResilientImage
+                                      src={p.imageUrl}
+                                      alt={p.name}
+                                      category={p.category}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  </div>
+                                  <div>
+                                    <span>{p.name}</span>
+                                    {(p.photoCount || 1) > 1 && (
+                                      <span className="block text-[11px] font-mono text-zinc-500">
+                                        {p.photoCount} fotos publicadas
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="py-3 px-4 text-zinc-600 whitespace-nowrap">
+                                {p.category === 'scanner' ? 'Scanner' : 'Peça'}
+                              </td>
+                              <td className="py-3 px-4 font-mono tabular-nums text-right font-semibold whitespace-nowrap">
+                                {isQuickEditing ? (
+                                  <input
+                                    type="text"
+                                    value={quickPrice}
+                                    onChange={(e) => setQuickPrice(e.target.value)}
+                                    aria-label="Novo preço em Meticais"
+                                    className="w-28 px-2 py-1 text-right border border-zinc-950 bg-white font-mono text-xs"
+                                  />
+                                ) : (
+                                  formatMZN(p.priceCents)
+                                )}
+                              </td>
+                              <td className="py-3 px-4 font-mono tabular-nums text-right whitespace-nowrap">
+                                {isQuickEditing ? (
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={quickStock}
+                                    onChange={(e) => setQuickStock(e.target.value)}
+                                    aria-label="Novo estoque"
+                                    className="w-20 px-2 py-1 text-right border border-zinc-950 bg-white font-mono text-xs"
+                                  />
+                                ) : (
+                                  `${p.stock} un.`
+                                )}
+                              </td>
+                              <td className="py-3 px-4 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  {isQuickEditing ? (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => void saveQuickEdit(p.id)}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-zinc-950 text-white cursor-pointer"
+                                      >
+                                        <Check className="w-3 h-3" />
+                                        <span>Salvar</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setQuickEditId(null)}
+                                        className="px-2 py-1 border border-zinc-300 text-zinc-700 cursor-pointer"
+                                      >
+                                        Cancelar
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => startQuickEdit(p)}
+                                        className="px-2.5 py-1 border border-zinc-300 text-zinc-800 hover:border-zinc-950 cursor-pointer"
+                                      >
+                                        Preço/Qtd
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => void startEdit(p)}
+                                        className="px-2.5 py-1 border border-zinc-300 text-zinc-800 hover:border-zinc-950 cursor-pointer"
+                                      >
+                                        Editar Tudo
+                                      </button>
+                                      {confirmDeleteId === p.id ? (
+                                        <button
+                                          type="button"
+                                          onClick={async () => {
+                                            await deleteProduct(p.id);
+                                            setConfirmDeleteId(null);
+                                          }}
+                                          className="px-2.5 py-1 bg-zinc-950 text-white cursor-pointer"
+                                        >
+                                          Confirmar
+                                        </button>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          aria-label={`Remover ${p.name}`}
+                                          onClick={() => setConfirmDeleteId(p.id)}
+                                          className="p-1.5 border border-zinc-300 text-zinc-600 hover:text-zinc-950 hover:border-zinc-950 cursor-pointer"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      )}
+                                    </>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -1084,8 +1233,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     key={order.id}
                     className="border border-zinc-200 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 text-xs">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                         <span className="font-mono font-bold text-zinc-950">
                           #{order.orderNumber}
                         </span>
@@ -1427,11 +1576,25 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-zinc-500">
-                      O Segundo Admin deve entrar na plataforma com Google (ou e-mail
-                      verificado) usando exatamente o endereço cadastrado acima para que o
-                      Painel Admin seja liberado automaticamente.
-                    </p>
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                        Criar conta com senha (opcional — mín. 6 caracteres)
+                      </label>
+                      <input
+                        type="password"
+                        minLength={6}
+                        value={secondAdminPasswordInput}
+                        onChange={(e) => setSecondAdminPasswordInput(e.target.value)}
+                        placeholder="Deixe em branco se já tiver conta ou entrar com Google"
+                        className="w-full px-3 py-2 text-sm border border-zinc-300 focus:outline-none focus:border-zinc-950"
+                      />
+                      <p className="text-[11px] text-zinc-500 mt-1.5">
+                        Preencha uma senha para criar agora a conta de login do Segundo
+                        Admin (sem encerrar sua sessão). Ele receberá um e-mail de
+                        confirmação ou pode entrar diretamente com Google usando o mesmo
+                        endereço.
+                      </p>
+                    </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                       {adminConfig?.secondAdminEmail ? (
@@ -1454,7 +1617,11 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         disabled={savingAdmins}
                         className="px-5 py-2.5 bg-zinc-950 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        {savingAdmins ? 'Salvando...' : 'Autorizar Segundo Admin'}
+                        {savingAdmins
+                          ? 'Salvando...'
+                          : secondAdminPasswordInput.trim()
+                            ? 'Criar Conta e Autorizar Segundo Admin'
+                            : 'Autorizar Segundo Admin'}
                       </button>
                     </div>
                   </form>

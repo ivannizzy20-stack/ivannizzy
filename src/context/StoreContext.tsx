@@ -34,6 +34,7 @@ import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   OperationType,
   auth,
+  createAccountInSecondaryApp,
   db,
   googleProvider,
   handleFirestoreError,
@@ -116,7 +117,11 @@ interface StoreContextValue {
   refreshAuthUser: () => Promise<void>;
   logout: () => Promise<void>;
   saveUserProfile: (data: Partial<UserProfile>) => Promise<void>;
-  saveSecondAdmin: (email: string, name: string) => Promise<void>;
+  saveSecondAdmin: (
+    email: string,
+    name: string,
+    initialPassword?: string
+  ) => Promise<void>;
   addToCart: (product: Product, quantity?: number) => void;
   updateCartQuantity: (productId: string, quantity: number) => void;
   removeFromCart: (productId: string) => void;
@@ -561,6 +566,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
     if (!auth.currentUser) return;
     await auth.currentUser.reload();
     const refreshed = auth.currentUser;
+    if (refreshed.emailVerified) {
+      await refreshed.getIdToken(true);
+    }
     setCurrentUser(refreshed);
     if (refreshed.emailVerified) {
       const userDocRef = doc(db, 'users', refreshed.uid);
@@ -652,7 +660,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const saveSecondAdmin = useCallback(
-    async (email: string, name: string) => {
+    async (email: string, name: string, initialPassword?: string) => {
       if (!currentUser || !isPrimaryAdmin) {
         throw new Error(
           'Apenas o Admin Principal pode definir ou alterar o Segundo Admin.'
@@ -661,6 +669,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
       const cleanEmail = email.trim().toLowerCase();
       const cleanName = sanitizeString(name, USER_LIMITS.nameMax);
+      const cleanPassword = (initialPassword || '').trim();
 
       if (cleanEmail !== '') {
         if (cleanEmail === BOOTSTRAPPED_ADMIN_EMAIL) {
@@ -670,6 +679,34 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
           throw new Error('Informe um e-mail válido para o Segundo Admin.');
+        }
+        if (cleanPassword.length > 0 && cleanPassword.length < 6) {
+          throw new Error(
+            'A senha inicial do Segundo Admin deve ter pelo menos 6 caracteres.'
+          );
+        }
+      }
+
+      let createdStatus: 'none' | 'created' | 'exists' | 'disabled' = 'none';
+      if (cleanEmail !== '' && cleanPassword.length >= 6) {
+        try {
+          await createAccountInSecondaryApp(
+            cleanEmail,
+            cleanPassword,
+            cleanName || 'Segundo Admin'
+          );
+          createdStatus = 'created';
+        } catch (authErr) {
+          const msg = authErr instanceof Error ? authErr.message : '';
+          if (msg.includes('auth/email-already-in-use')) {
+            createdStatus = 'exists';
+          } else if (msg.includes('auth/operation-not-allowed')) {
+            createdStatus = 'disabled';
+          } else {
+            throw new Error(
+              'Não foi possível criar a conta com essa senha. Verifique os dados.'
+            );
+          }
         }
       }
 
@@ -698,12 +735,30 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
           secondAdminName: cleanEmail ? cleanName : '',
           updatedBy: currentUser.uid,
         });
-        pushToast(
-          cleanEmail
-            ? `Segundo Admin (${cleanEmail}) configurado com sucesso.`
-            : 'Acesso do Segundo Admin removido.',
-          cleanEmail ? 'success' : 'info'
-        );
+
+        if (!cleanEmail) {
+          pushToast('Acesso do Segundo Admin removido.', 'info');
+        } else if (createdStatus === 'created') {
+          pushToast(
+            `Conta do Segundo Admin (${cleanEmail}) criada e autorizada! E-mail de confirmação enviado.`,
+            'success'
+          );
+        } else if (createdStatus === 'exists') {
+          pushToast(
+            `E-mail ${cleanEmail} já possuía conta e foi autorizado como Segundo Admin.`,
+            'success'
+          );
+        } else if (createdStatus === 'disabled') {
+          pushToast(
+            `E-mail ${cleanEmail} autorizado via Google. Para criar senha, ative E-mail/Senha no Firebase.`,
+            'info'
+          );
+        } else {
+          pushToast(
+            `Segundo Admin (${cleanEmail}) configurado com sucesso.`,
+            'success'
+          );
+        }
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, 'admin_config/settings');
       }

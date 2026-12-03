@@ -232,16 +232,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Checkout Seguro"
     >
-      <div className="bg-white text-zinc-950 w-full max-w-3xl border border-zinc-200 my-auto overflow-hidden">
-        <div className="px-6 py-4 bg-zinc-950 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Lock className="w-4 h-4 text-white" />
-            <h2 className="font-display text-base sm:text-lg font-bold tracking-tight">
+      <div className="bg-white text-zinc-950 w-full max-w-3xl max-h-[94dvh] flex flex-col border border-zinc-200 my-auto overflow-hidden">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-zinc-950 text-white flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Lock className="w-4 h-4 text-white shrink-0" />
+            <h2 className="font-display text-sm sm:text-lg font-bold tracking-tight truncate">
               Checkout Seguro · Oficina auto Scanner (MZN)
             </h2>
           </div>
@@ -249,7 +249,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             type="button"
             onClick={handleClose}
             aria-label="Fechar checkout"
-            className="p-1.5 text-zinc-400 hover:text-white cursor-pointer"
+            className="p-1.5 text-zinc-400 hover:text-white shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -372,8 +372,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12">
-            <div className="lg:col-span-8 p-6 sm:p-7">
+          <div className="grid grid-cols-1 lg:grid-cols-12 overflow-y-auto flex-1">
+            <div className="lg:col-span-8 p-4 sm:p-7">
               <div className="flex items-center gap-4 text-xs font-semibold pb-4 mb-6 border-b border-zinc-200">
                 <button
                   type="button"
@@ -673,7 +673,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         />
                       </div>
 
-                      <div className="grid grid-cols-3 gap-3">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         <div>
                           <label className="block text-xs font-semibold text-zinc-700 mb-1">
                             Validade
@@ -709,7 +709,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                             className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 font-mono focus:outline-none focus:border-zinc-950"
                           />
                         </div>
-                        <div>
+                        <div className="col-span-2 sm:col-span-1">
                           <label className="block text-xs font-semibold text-zinc-700 mb-1">
                             Parcelas
                           </label>
@@ -738,18 +738,18 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between pt-2">
+                  <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-2">
                     <button
                       type="button"
                       onClick={() => setStep('shipping')}
-                      className="px-4 py-2.5 border border-zinc-300 text-xs font-semibold hover:border-zinc-950 cursor-pointer"
+                      className="w-full sm:w-auto px-4 py-2.5 border border-zinc-300 text-xs font-semibold hover:border-zinc-950 cursor-pointer"
                     >
                       Voltar
                     </button>
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="px-6 py-3 bg-zinc-950 text-white text-xs sm:text-sm font-semibold hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
+                      className="w-full sm:w-auto px-6 py-3 bg-zinc-950 text-white text-xs sm:text-sm font-semibold hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
                     >
                       {submitting ? 'Processando Pedido...' : 'Confirmar Pedido Seguro'}
                     </button>

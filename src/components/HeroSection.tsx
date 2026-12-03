@@ -19,14 +19,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
   return (
     <section id="inicio" className="bg-zinc-950 text-white border-b border-zinc-800">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-stretch">
           {/* Left Narrative Column */}
           <div className="lg:col-span-6 flex flex-col justify-center">
-            <p className="text-xs font-medium tracking-widest uppercase text-zinc-400 mb-4">
+            <p className="text-[11px] sm:text-xs font-medium tracking-widest uppercase text-zinc-400 mb-3 sm:mb-4">
               Diagnóstico Eletrônico · Peças Originais · Moçambique
             </p>
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.25rem] font-bold tracking-tight leading-[1.08] text-white text-balance mb-6">
+            <h1 className="font-display text-3xl sm:text-5xl lg:text-[3.25rem] font-bold tracking-tight leading-[1.08] text-white text-balance mb-4 sm:mb-6">
               Scanners automotivos e peças de precisão para oficinas exigentes.
             </h1>
             <p className="text-base sm:text-lg text-zinc-300 leading-relaxed max-w-xl mb-8">
@@ -76,7 +76,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 className="w-full max-h-[280px] sm:max-h-[320px] object-contain"
               />
             </div>
-            <div className="bg-zinc-950 border-t border-zinc-800 px-4 py-3 flex items-center justify-between gap-4 text-xs text-zinc-200">
+            <div className="bg-zinc-950 border-t border-zinc-800 px-3 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-zinc-200">
               <span>Linha Profissional OBD2 / CAN-FD</span>
               <span className="font-mono tabular-nums">Preços em Meticais (MT)</span>
             </div>

@@ -99,27 +99,37 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Minha Conta"
     >
-      <div className="bg-white text-zinc-950 w-full max-w-3xl border border-zinc-200 my-auto">
-        <div className="px-6 py-4 border-b border-zinc-200 flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold tracking-tight truncate">
-              {userProfile?.name || currentUser.displayName || 'Minha Conta'}
-            </h2>
-            <p className="text-xs text-zinc-500 truncate">
-              {currentUser.email} ·{' '}
-              {isPrimaryAdmin
-                ? 'Admin Principal'
-                : isSecondAdmin
-                  ? 'Segundo Admin'
-                  : 'Cliente · Compras e Pedidos'}
-            </p>
+      <div className="bg-white text-zinc-950 w-full max-w-3xl max-h-[94dvh] flex flex-col border border-zinc-200 my-auto overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 border-b border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+          <div className="flex items-start justify-between gap-3 min-w-0">
+            <div className="min-w-0">
+              <h2 className="font-display text-base sm:text-lg font-bold tracking-tight truncate">
+                {userProfile?.name || currentUser.displayName || 'Minha Conta'}
+              </h2>
+              <p className="text-xs text-zinc-500 truncate">
+                {currentUser.email} ·{' '}
+                {isPrimaryAdmin
+                  ? 'Admin Principal'
+                  : isSecondAdmin
+                    ? 'Segundo Admin'
+                    : 'Cliente · Compras e Pedidos'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar conta"
+              className="sm:hidden p-1.5 text-zinc-500 hover:text-zinc-950 shrink-0 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {isAdmin && (
               <button
                 type="button"
@@ -148,18 +158,18 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Fechar conta"
-              className="p-1.5 text-zinc-500 hover:text-zinc-950 cursor-pointer"
+              className="hidden sm:inline-flex p-1.5 text-zinc-500 hover:text-zinc-950 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        <div className="px-6 pt-3 border-b border-zinc-200 flex items-center gap-6">
+        <div className="px-4 sm:px-6 pt-3 border-b border-zinc-200 flex items-center gap-6 overflow-x-auto whitespace-nowrap shrink-0">
           <button
             type="button"
             onClick={() => setTab('orders')}
-            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 shrink-0 ${
               tab === 'orders'
                 ? 'border-zinc-950 text-zinc-950'
                 : 'border-transparent text-zinc-500 hover:text-zinc-900'
@@ -171,7 +181,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           <button
             type="button"
             onClick={() => setTab('profile')}
-            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+            className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 shrink-0 ${
               tab === 'profile'
                 ? 'border-zinc-950 text-zinc-950'
                 : 'border-transparent text-zinc-500 hover:text-zinc-900'
@@ -182,7 +192,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           </button>
         </div>
 
-        <div className="p-6 max-h-[70vh] overflow-y-auto">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1">
           {tab === 'orders' ? (
             ordersLoading ? (
               <p className="text-sm text-zinc-500 py-8 text-center">
@@ -230,7 +240,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                           <span className="font-mono text-sm font-bold text-zinc-950 tabular-nums">
                             {formatMZN(order.totalCents)}
                           </span>
