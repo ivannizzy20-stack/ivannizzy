@@ -1,7 +1,11 @@
 import React from 'react';
-import { Minus, Plus, ShieldCheck, ShoppingBag, Trash2, X } from 'lucide-react';
+import { MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { FREE_SHIPPING_THRESHOLD_MZN_CENTS, formatMZN } from '../lib/validation';
+import {
+  FREE_SHIPPING_THRESHOLD_MZN_CENTS,
+  buildCartWhatsAppUrl,
+  formatMZN,
+} from '../lib/validation';
 import { ResilientImage } from './ResilientImage';
 
 interface CartDrawerProps {
@@ -19,6 +23,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     cart,
     cartCount,
     cartSubtotalCents,
+    currentUser,
+    userProfile,
     updateCartQuantity,
     removeFromCart,
   } = useStore();
@@ -175,14 +181,30 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onCheckout}
-              className="w-full py-3.5 bg-zinc-950 text-white text-sm font-semibold hover:bg-zinc-800 transition-colors cursor-pointer flex items-center justify-center gap-2"
-            >
-              <ShieldCheck className="w-4 h-4" />
-              <span>Finalizar Compra Segura</span>
-            </button>
+            <div className="space-y-2.5">
+              <a
+                href={buildCartWhatsAppUrl(
+                  cart,
+                  cartSubtotalCents,
+                  userProfile?.name || currentUser?.displayName
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-3.5 bg-zinc-950 text-white text-sm font-semibold hover:bg-zinc-800 transition-colors flex items-center justify-center gap-2"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Enviar Pedido no WhatsApp</span>
+              </a>
+
+              <button
+                type="button"
+                onClick={onCheckout}
+                className="w-full py-2.5 border border-zinc-300 text-zinc-800 text-xs font-semibold hover:border-zinc-950 hover:text-zinc-950 transition-colors cursor-pointer flex items-center justify-center gap-2"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Registrar Pedido na Conta</span>
+              </button>
+            </div>
           </div>
         )}
       </div>

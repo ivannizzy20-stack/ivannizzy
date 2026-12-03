@@ -3,6 +3,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  MessageCircle,
   Minus,
   Plus,
   ShieldCheck,
@@ -10,7 +11,11 @@ import {
   X,
 } from 'lucide-react';
 import { Product } from '../types';
-import { FREE_SHIPPING_THRESHOLD_MZN_CENTS, formatMZN } from '../lib/validation';
+import {
+  FREE_SHIPPING_THRESHOLD_MZN_CENTS,
+  buildProductWhatsAppUrl,
+  formatMZN,
+} from '../lib/validation';
 import { useStore } from '../context/StoreContext';
 import { ResilientImage } from './ResilientImage';
 
@@ -25,7 +30,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onClose,
   onBuyNow,
 }) => {
-  const { addToCart, fetchProductPhotos } = useStore();
+  const { addToCart, fetchProductPhotos, currentUser, userProfile } = useStore();
   const [quantity, setQuantity] = useState(1);
   const [photos, setPhotos] = useState<string[]>([]);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
@@ -280,14 +285,29 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 >
                   Adicionar à Sacola
                 </button>
-                <button
-                  type="button"
-                  disabled={outOfStock}
-                  onClick={() => onBuyNow(product, quantity)}
-                  className="px-4 py-3 bg-zinc-950 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors cursor-pointer disabled:bg-zinc-300 disabled:text-zinc-600 disabled:cursor-not-allowed"
-                >
-                  Comprar Agora
-                </button>
+                {outOfStock ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="px-4 py-3 bg-zinc-300 text-zinc-600 text-xs font-semibold cursor-not-allowed"
+                  >
+                    Indisponível
+                  </button>
+                ) : (
+                  <a
+                    href={buildProductWhatsAppUrl(
+                      product,
+                      quantity,
+                      userProfile?.name || currentUser?.displayName
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-3 bg-zinc-950 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4 shrink-0" />
+                    <span>Pedir no WhatsApp</span>
+                  </a>
+                )}
               </div>
             </div>
           </div>

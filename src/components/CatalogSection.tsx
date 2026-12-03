@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowUpDown, PackagePlus, Plus, Search } from 'lucide-react';
+import { ArrowUpDown, MessageCircle, PackagePlus, Plus, Search } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Product, ProductCategory } from '../types';
-import { formatMZN } from '../lib/validation';
+import { buildProductWhatsAppUrl, formatMZN } from '../lib/validation';
 import { ResilientImage } from './ResilientImage';
 
 interface CatalogSectionProps {
@@ -24,7 +24,8 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
     products,
     productsLoading,
     isAdmin,
-    addToCart,
+    currentUser,
+    userProfile,
   } = useStore();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -179,7 +180,7 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
             <p className="text-sm text-zinc-600 max-w-md mx-auto mb-6 leading-relaxed">
               {isAdmin
                 ? 'O catálogo está pronto para você publicar seus próprios scanners e peças automotivas com suas fotos e preços em Meticais (MT).'
-                : 'O catálogo da Oficina auto Scanner está sendo atualizado pelo administrador. Volte em breve para conferir os novos produtos.'}
+                : 'O catálogo da Oficina auto Scanner está sendo atualizado. Volte em breve para conferir os novos produtos.'}
             </p>
             {isAdmin && (
               <button
@@ -299,14 +300,29 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
                       >
                         Detalhes
                       </button>
-                      <button
-                        type="button"
-                        disabled={outOfStock}
-                        onClick={() => addToCart(product, 1)}
-                        className="px-3 py-2.5 bg-zinc-950 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors whitespace-nowrap cursor-pointer disabled:bg-zinc-200 disabled:text-zinc-500 disabled:cursor-not-allowed"
-                      >
-                        {outOfStock ? 'Indisponível' : 'Comprar'}
-                      </button>
+                      {outOfStock ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="px-3 py-2.5 bg-zinc-200 text-zinc-500 text-xs font-semibold cursor-not-allowed whitespace-nowrap"
+                        >
+                          Indisponível
+                        </button>
+                      ) : (
+                        <a
+                          href={buildProductWhatsAppUrl(
+                            product,
+                            1,
+                            userProfile?.name || currentUser?.displayName
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-zinc-950 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors whitespace-nowrap"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span>WhatsApp</span>
+                        </a>
+                      )}
                     </div>
                   </div>
                 </article>

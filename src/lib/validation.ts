@@ -1,4 +1,7 @@
-import { ProductCategory } from '../types';
+import { CartItem, Product, ProductCategory } from '../types';
+
+export const STORE_WHATSAPP_NUMBER = '258875817598';
+export const STORE_WHATSAPP_DISPLAY = '+258 87 581 7598';
 
 export const ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
 export const SKU_PATTERN = /^[A-Z0-9-]+$/;
@@ -387,5 +390,45 @@ export function parsePromoVideoUrl(
   } catch {
     return null;
   }
+}
+
+export function buildProductWhatsAppUrl(
+  product: Product,
+  quantity = 1,
+  customerName?: string | null
+): string {
+  const qty = Math.max(1, Math.floor(quantity));
+  const totalCents = product.priceCents * qty;
+  const lines = [
+    'Olá, *Oficina auto Scanner*! Tenho interesse neste produto:',
+    `• Produto: ${product.name}`,
+    `• Marca / Código: ${product.brand} (${product.sku})`,
+    `• Quantidade: ${qty}`,
+    `• Valor: ${formatMZN(totalCents)}`,
+  ];
+  if (customerName && customerName.trim()) {
+    lines.push(`• Cliente: ${customerName.trim()}`);
+  }
+  lines.push('Gostaria de concluir a compra por aqui.');
+  return `https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
+export function buildCartWhatsAppUrl(
+  items: CartItem[],
+  subtotalCents: number,
+  customerName?: string | null
+): string {
+  const lines = ['Olá, *Oficina auto Scanner*! Gostaria de encomendar os seguintes itens:'];
+  items.forEach(({ product, quantity }, idx) => {
+    lines.push(
+      `${idx + 1}. ${quantity}x ${product.name} (${product.sku}) — ${formatMZN(product.priceCents * quantity)}`
+    );
+  });
+  lines.push(`• Total em Meticais: ${formatMZN(subtotalCents)}`);
+  if (customerName && customerName.trim()) {
+    lines.push(`• Cliente: ${customerName.trim()}`);
+  }
+  lines.push('Aguardo retorno para finalizar o pedido.');
+  return `https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
 

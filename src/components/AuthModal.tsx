@@ -195,7 +195,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <span>Continuar com Google (Login / Cadastro)</span>
             </button>
             <p className="text-[11px] text-zinc-500 text-center mt-2">
-              Acesso de compra para clientes; painel admin exclusivo para Admin e Segundo Admin.
+              Entre ou crie sua conta de cliente para acompanhar produtos e atendimento pelo WhatsApp.
             </p>
           </div>
 
@@ -334,7 +334,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="flex items-center gap-2 text-[11px] text-zinc-500 pt-2 border-t border-zinc-100">
             <CheckCircle2 className="w-3.5 h-3.5 text-zinc-700 shrink-0" />
             <span>
-              Contas simples permitem apenas compras e pedidos. O acesso administrativo é exclusivo do Admin Principal e do Segundo Admin.
+              Cadastro de cliente para ver equipamentos, peças e ser direcionado ao nosso WhatsApp.
             </span>
           </div>
         </div>

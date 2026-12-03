@@ -42,8 +42,8 @@ export const Footer: React.FC<FooterProps> = ({
     },
     {
       name: 'WhatsApp Técnico',
-      handle: '+258 84 000 2026',
-      href: 'https://wa.me/258840002026',
+      handle: '+258 87 581 7598',
+      href: 'https://wa.me/258875817598',
       icon: MessageCircle,
     },
     {
